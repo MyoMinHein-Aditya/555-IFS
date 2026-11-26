@@ -1,0 +1,306 @@
+{% load static %}
+{% load humanize %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>555 Indian Fashion Store | Yangon, Myanmar</title>
+    
+    <!-- SEO Meta Tags -->
+    <meta name="description" content="Discover premium traditional Indian attire, organic Henna/Mhendi, and authentic Puja essentials at 555 Indian Fashion Store. Yangon's finest boutique.">
+    <meta name="keywords" content="Indian Fashion Yangon, Mhendi Myanmar, Henna Yangon, Indian clothes Yangon, Saree Myanmar, Puja Yangon">
+    
+    <!-- Central Stylesheet -->
+    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
+</head>
+<body>
+
+    <!-- Premium Navbar -->
+    <header class="navbar">
+        <!-- Logo -->
+        <a href="{% url 'shop:product_list' %}" class="logo-container" id="nav-logo">
+            <span class="logo-emoji">✨</span>
+            <div class="logo-text">
+                <span class="brand-name">555 Store</span>
+                <span class="brand-tagline" data-translate="brand_tagline">Indian Fashion & Essentials</span>
+            </div>
+        </a>
+
+        <!-- Active Search Input UI -->
+        <div class="search-container">
+            <form method="GET" action="{% url 'shop:product_list' %}" class="search-form" id="search-form">
+                <input type="text" name="q" placeholder="Search sarees, mhendi, accessories..." data-translate-placeholder="search_placeholder" class="search-input" value="{{ search_query }}" aria-label="Search items">
+                {% if current_sort != 'newest' %}
+                    <input type="hidden" name="sort" value="{{ current_sort }}">
+                {% endif %}
+                <button type="submit" class="search-submit-btn" aria-label="Submit search">🔍</button>
+            </form>
+        </div>
+
+        <!-- Actions (Cart & Badging) -->
+        <div class="nav-actions">
+            <!-- Language Switcher -->
+            <div class="lang-switch">
+                <button class="lang-btn active" id="lang-btn-en" onclick="changeLanguage('en')">EN</button>
+                <span style="color: var(--border-color); font-weight: 300;">|</span>
+                <button class="lang-btn" id="lang-btn-my" onclick="changeLanguage('my')">မြန်မာ</button>
+            </div>
+
+            <button id="cart-open-btn" class="cart-icon-btn" aria-label="Open shopping bag">
+                <span style="font-size: 2rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));">🛍️</span>
+                <span class="cart-badge" style="display: none;">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Visual Hero Banner -->
+    <section class="hero-section">
+        <div class="hero-pattern"></div>
+        <div class="hero-content">
+            <p class="hero-subtitle" data-translate="hero_subtitle">Boutique Collection</p>
+            <h1 class="hero-title" data-translate="hero_title">Experience the Rich Elegance of Indian Traditions</h1>
+            <p class="hero-description" data-translate="hero_description">
+                Browse our handpicked assortment of premium organic Mhendi, luxury fabrics, traditional sarees, and authentic puja items. Exclusively curated for Myanmar, with fast local cash on delivery.
+            </p>
+            <a href="#store-products" class="hero-cta-btn" data-translate="hero_cta">Start Shopping</a>
+        </div>
+    </section>
+
+    <!-- Filters and Sorting Bar -->
+    <main class="store-container" id="store-products" style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
+        <div class="filter-bar">
+            <!-- Categories List -->
+            <div class="categories-list">
+                <a href="{% url 'shop:product_list' %}{% if search_query %}?q={{ search_query }}{% endif %}{% if current_sort != 'newest' %}&sort={{ current_sort }}{% endif %}" 
+                   class="category-pill {% if not category %}active{% endif %}" data-translate="all_collections">
+                   All Collections
+                </a>
+                {% for c in categories %}
+                    <a href="{% url 'shop:product_list_by_category' c.slug %}{% if search_query %}?q={{ search_query }}{% endif %}{% if current_sort != 'newest' %}&sort={{ current_sort }}{% endif %}" 
+                       class="category-pill {% if category.slug == c.slug %}active{% endif %}" data-translate-category="{{ c.name }}">
+                       {{ c.name }}
+                    </a>
+                {% endfor %}
+            </div>
+
+            <!-- Sorting Selector -->
+            <div class="sort-container">
+                <label for="sort-select" class="sort-label" data-translate="sort_label">Sort By:</label>
+                <select id="sort-select" class="sort-select" onchange="applySorting(this.value)" aria-label="Sort products">
+                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %} data-translate="sort_newest">Newest First</option>
+                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %} data-translate="sort_price_low">Price: Low to High</option>
+                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %} data-translate="sort_price_high">Price: High to Low</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Filter Context Indicators -->
+        {% if search_query or category %}
+            <div class="results-indicator">
+                <span data-translate="showing_results">Showing results</span> 
+                {% if category %} <span data-translate="for_category">for category</span> <span>"{{ category.name }}"</span>{% endif %}
+                {% if search_query %} <span data-translate="matching_query">matching query</span> <span>"{{ search_query }}"</span>{% endif %}
+                | <a href="{% url 'shop:product_list' %}" style="color: var(--accent-gold); font-weight: 600; text-decoration: none; border-bottom: 1px dotted var(--accent-gold);" data-translate="clear_all_filters">Clear All Filters</a>
+            </div>
+        {% endif %}
+
+        <!-- Product Grid -->
+        <div class="product-grid">
+            {% for product in products %}
+                <div class="product-card" id="product-card-{{ product.id }}">
+                    <!-- Image Wrapper -->
+                    <div class="product-image-wrapper" 
+                         onclick="openQuickView({{ product.id }}, '{{ product.name|escapejs }}', {{ product.price }}, '{{ product.image.url }}', '{{ product.description|escapejs }}', '{{ product.category.name|escapejs }}', {{ product.stock }})">
+                        
+                        <!-- Dynamic Badges -->
+                        {% if product.stock <= 0 %}
+                            <span class="badge badge-sold-out">Sold Out</span>
+                        {% elif product.stock <= 3 %}
+                            <span class="badge badge-low-stock">Only {{ product.stock }} Left</span>
+                        {% else %}
+                            <!-- Can custom mark items created recently -->
+                            <span class="badge badge-new">Popular</span>
+                        {% endif %}
+                        
+                        {% if product.image %}
+                            <img src="{{ product.image.url }}" alt="{{ product.name }}" loading="lazy">
+                        {% else %}
+                            <img src="https://via.placeholder.com/280x250?text=No+Image" alt="No image available">
+                        {% endif %}
+                    </div>
+
+                    <!-- Info -->
+                    <div class="product-info">
+                        <span class="product-category-name">{{ product.category.name }}</span>
+                        <h3 class="product-title" 
+                            onclick="openQuickView({{ product.id }}, '{{ product.name|escapejs }}', {{ product.price }}, '{{ product.image.url }}', '{{ product.description|escapejs }}', '{{ product.category.name|escapejs }}', {{ product.stock }})">
+                            {{ product.name }}
+                        </h3>
+                        
+                        <div class="product-meta">
+                            <span class="product-price">{{ product.price|floatformat:0|intcomma }} MMK</span>
+                            <span class="stock-status {% if product.stock <= 0 %}sold-out{% elif product.stock <= 3 %}low-stock{% endif %}">
+                                {% if product.stock > 0 %}
+                                    In Stock
+                                {% else %}
+                                    Out of Stock
+                                {% endif %}
+                            </span>
+                        </div>
+
+                        <!-- Card Actions -->
+                        <div class="card-actions">
+                            <button class="btn btn-outline" 
+                                    onclick="openQuickView({{ product.id }}, '{{ product.name|escapejs }}', {{ product.price }}, '{{ product.image.url }}', '{{ product.description|escapejs }}', '{{ product.category.name|escapejs }}', {{ product.stock }})"
+                                    aria-label="View details of {{ product.name }}">
+                                Details
+                            </button>
+                            <button class="btn btn-primary" 
+                                    onclick="addToCart({{ product.id }}, '{{ product.name|escapejs }}', {{ product.price }}, '{{ product.image.url }}')"
+                                    {% if product.stock <= 0 %}disabled{% endif %}
+                                    aria-label="Add {{ product.name }} to cart">
+                                Add Bag 🛍️
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            {% empty %}
+                <!-- Beautiful Empty Search / Category Results State -->
+                <div class="empty-state">
+                    <span class="empty-state-icon">🌸</span>
+                    <h3 class="empty-state-title" data-translate="empty_title">No Items Found</h3>
+                    <p class="empty-state-description" data-translate="empty_desc">
+                        We couldn't find any products matching your selection. Please adjust your search keyword or check other categories!
+                    </p>
+                    <a href="{% url 'shop:product_list' %}" class="empty-state-btn" data-translate="empty_btn">Show All Products</a>
+                </div>
+            {% endfor %}
+        </div>
+    </main>
+
+    <!-- Shopping Cart Backdrop Drawer -->
+    <div id="cart-drawer-backdrop" class="cart-drawer-backdrop"></div>
+    <div id="cart-drawer" class="cart-drawer">
+        <div class="cart-header">
+            <h2><span>🛍️</span> <span data-translate="cart_title">My Shopping Bag</span></h2>
+            <button id="cart-close-btn" class="cart-close-btn" aria-label="Close bag">&times;</button>
+        </div>
+        
+        <!-- Cart Drawer items list dynamically rendered by JS -->
+        <div class="cart-items-list" id="cart-items-list">
+            <!-- Rendered cart items will be placed here -->
+        </div>
+
+        <div class="cart-footer">
+            <div class="cart-totals">
+                <div class="cart-total-row">
+                    <span data-translate="cart_subtotal_label">Subtotal:</span>
+                    <span id="cart-subtotal">0 MMK</span>
+                </div>
+                <div class="cart-total-row">
+                    <span data-translate="cart_delivery_label">Delivery Charge:</span>
+                    <span id="cart-delivery-fee" style="font-weight: 600; color: #2ECC71;">FREE</span>
+                </div>
+                <div id="cart-delivery-info" style="font-size: 0.75rem; text-align: right; color: var(--accent-gold); margin-top: -5px; margin-bottom: 10px; font-weight: 600;"></div>
+                <div class="cart-total-row grand-total">
+                    <span data-translate="cart_grand_total_label">Grand Total:</span>
+                    <span id="cart-grandtotal">0 MMK</span>
+                </div>
+            </div>
+            <button id="cart-checkout-btn" class="cart-checkout-btn" onclick="checkoutViber()">
+                <svg viewBox="0 0 24 24">
+                    <path d="M21 12.22c0 5.09-4.03 9.22-9 9.22a9 9 0 0 1-4.08-.98L3 21.5l1.09-4.73A9.26 9.26 0 0 1 3 12.22C3 7.13 7.03 3 12 3s9 4.13 9 9.22zM12 5c-3.87 0-7 3.23-7 7.22 0 1.54.48 2.97 1.29 4.15l-.65 2.82 2.87-.64A6.95 6.95 0 0 0 12 19.44c3.87 0 7-3.23 7-7.22S15.87 5 12 5zm2.5 9.5c-.75 0-1.5-.25-2.25-.75-.75-.5-1.25-1-1.75-1.5-.5-.5-1-1-1.5-1.75s-.75-1.5-.75-2.25c0-.5.25-1 .75-1.5l.5-.5c.25-.25.5-.25.75 0l1 1c.25.25.25.5 0 .75l-.25.25c-.25.25-.25.5 0 .75.25.25.75.75 1 1s.75.75 1 1c.25.25.5.25.75 0l.25-.25c.25-.25.5-.25.75 0l1 1c.25.25.25.5 0 .75l-.5.5c-.5.5-1 .75-1.5.75z"/>
+                </svg>
+                <span data-translate="checkout_btn">Checkout via Viber</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Product Quick View Modal backdrop -->
+    <div id="quick-view-modal" class="modal-backdrop">
+        <div class="modal-content">
+            <button id="quick-view-close-btn" class="modal-close-btn" aria-label="Close modal">&times;</button>
+            <div class="modal-body">
+                <div class="modal-img-wrapper">
+                    <img id="modal-img" src="" alt="Product image detail">
+                </div>
+                <div class="modal-info">
+                    <span class="modal-category" id="modal-category">Category</span>
+                    <h2 class="modal-title" id="modal-title">Product Title</h2>
+                    <div class="modal-price" id="modal-price">0 MMK</div>
+                    <span class="modal-status-badge in-stock" id="modal-status">In Stock</span>
+                    <div class="modal-description" id="modal-description">Product Description</div>
+                    
+                    <div class="modal-actions">
+                        <button class="btn btn-primary" id="modal-add-to-cart-btn" style="padding: 12px 25px;">
+                            <span data-translate="btn_add_bag">Add to Bag 🛍️</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Premium Footer Section -->
+    <footer class="footer">
+        <div class="footer-grid">
+            <!-- About Boutique -->
+            <div class="footer-col">
+                <h3 class="brand-title" style="color: var(--accent-gold); font-size: 1.5rem; letter-spacing: 1px;">✨ 555 Store</h3>
+                <p style="margin-top: 15px; line-height: 1.7;" data-translate="footer_about">
+                    Your premium gateway to exquisite Indian fashion, pure organic mehendi, elegant traditional dress wear, and authentic puja essentials based right here in Yangon, Myanmar. We bridge quality, tradition, and reliable service.
+                </p>
+                <div class="social-links">
+                    <a href="https://wa.me/9595108541" class="social-icon" target="_blank" aria-label="Contact via WhatsApp">💬</a>
+                    <a href="viber://chat?number=%2B9595108541" class="social-icon" target="_blank" aria-label="Contact via Viber">📞</a>
+                    <a href="#" class="social-icon" aria-label="Visit Facebook Page">📘</a>
+                </div>
+            </div>
+
+            <!-- Shop collections links -->
+            <div class="footer-col">
+                <h3 data-translate="footer_col_collections">Our Collections</h3>
+                <ul>
+                    <li><a href="{% url 'shop:product_list' %}" data-translate="all_collections">All Products</a></li>
+                    {% for c in categories %}
+                        <li><a href="{% url 'shop:product_list_by_category' c.slug %}" data-translate-category="{{ c.name }}">{{ c.name }}</a></li>
+                    {% endfor %}
+                </ul>
+            </div>
+
+            <!-- Contact and Delivery policy -->
+            <div class="footer-col">
+                <h3 data-translate="footer_col_support">Delivery & Support</h3>
+                <p>📍 98 27th St, Yangon, Myanmar (Burma)</p>
+                <p>📞 <span data-translate="footer_phone">Phone</span>: 09-5108541</p>
+                <p>🕒 <span data-translate="footer_hours">Hours</span>: 9:00 AM - 7:00 PM</p>
+                <p style="margin-top: 15px; border-top: 1px solid rgba(197, 160, 89, 0.15); padding-top: 10px; font-size: 0.85rem; font-style: italic; color: var(--accent-gold);" data-translate="footer_policy_note">
+                    🛵 Downtown Yangon delivery: Same-Day / Next-Day.<br>
+                    📦 Cities across Myanmar: Swift Cash on Delivery via Royal Express.
+                </p>
+            </div>
+        </div>
+
+        <div class="footer-bottom">
+            <p data-translate="footer_copy">&copy; 2026 555 Indian Fashion Store. All Rights Reserved. Yangon, Myanmar.</p>
+            <div class="footer-bottom-links">
+                <a href="#" data-translate="footer_privacy">Privacy Policy</a>
+                <a href="#" data-translate="footer_terms">Terms of Service</a>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Client-side Router & Sorting Utility -->
+    <script>
+        function applySorting(sortValue) {
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.set('sort', sortValue);
+            window.location.search = urlParams.toString();
+        }
+    </script>
+    
+    <!-- Central E-commerce Script -->
+    <script src="{% static 'shop/js/cart.js' %}"></script>
+</body>
+</html>

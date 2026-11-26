@@ -1,0 +1,42 @@
+# Python & Django
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+env/
+.env
+.env.*
+!.env.example
+
+# Database & local state
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+
+# Secrets & credentials
+555 Credentials.txt
+*.pem
+*.key
+
+# Uploaded sensitive / user media (keep sample product images if tracked, ignore uploads)
+media/payment_proofs/
+media/returns/
+media/store_qr/
+media/invoices/
+
+# Logs & temporary files
+logs/
+*.log
+.coverage
+htmlcov/
+.pytest_cache/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
