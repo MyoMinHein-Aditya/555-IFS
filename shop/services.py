@@ -410,6 +410,14 @@ def create_variant(product: Product, data: dict, *, actor=None, request=None) ->
         sold_qty=0,
         low_stock_threshold=threshold,
     )
+    from branches.models import Branch, BranchInventory
+    for br in Branch.objects.all():
+        qty_for_br = initial_stock if br.is_default_fulfillment else 0
+        BranchInventory.objects.get_or_create(
+            branch=br,
+            variant=variant,
+            defaults={'available_qty': qty_for_br, 'low_stock_threshold': threshold},
+        )
     if initial_stock > 0:
         InventoryMovement.objects.create(
             variant=variant,

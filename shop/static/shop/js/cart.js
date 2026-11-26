@@ -102,6 +102,7 @@
                 cart_grand_total_label: 'Grand Total:',
                 checkout_btn: 'Proceed to Checkout',
                 btn_add_bag: 'Add to Bag 🛍️',
+                nav_locations: '📍 Locations',
                 nav_track: '📦 Track Order',
                 nav_account: 'Account',
                 cart_empty: 'Your shopping bag is empty.<br>Start adding beautiful items! 🛍️',
@@ -134,6 +135,7 @@
                 cart_grand_total_label: 'စုစုပေါင်း ကျသင့်ငွေ:',
                 checkout_btn: 'အော်ဒါတင်ရန် ဆက်လက်လုပ်ဆောင်မည်',
                 btn_add_bag: 'ခြင်းထဲထည့်မည် 🛍️',
+                nav_locations: '📍 ဆိုင်ခွဲများ',
                 nav_track: '📦 အော်ဒါစစ်ဆေးရန်',
                 nav_account: 'အကောင့်',
                 cart_empty: 'ခြင်းတောင်းထဲတွင် မည်သည့်ပစ္စည်းမှ မရှိသေးပါ။<br>လှပသောပစ္စည်းများကို စတင်ထည့်သွင်းလိုက်ပါ! 🛍️',
@@ -252,8 +254,14 @@
                 listEl.innerHTML = `<div class="cart-empty-msg">${langData.cart_empty}</div>`;
                 if (subEl) subEl.textContent = '0 MMK';
                 if (discRow) discRow.hidden = true;
-                if (delFeeEl) delFeeEl.textContent = langData.wa_free;
-                if (delInfoEl) delInfoEl.textContent = '';
+                if (delFeeEl) {
+                    delFeeEl.className = 'delivery-fee-value is-free';
+                    delFeeEl.textContent = langData.wa_free;
+                }
+                if (delInfoEl) {
+                    delInfoEl.className = 'cart-delivery-info';
+                    delInfoEl.textContent = '';
+                }
                 if (grandEl) grandEl.textContent = '0 MMK';
                 if (checkoutBtn) checkoutBtn.disabled = true;
                 return;
@@ -293,21 +301,21 @@
             }
             if (delFeeEl) {
                 if (ship <= 0) {
-                    delFeeEl.style.color = '#2ECC71';
+                    delFeeEl.className = 'delivery-fee-value is-free';
                     delFeeEl.textContent = langData.wa_free;
                 } else {
-                    delFeeEl.style.color = 'var(--text-charcoal)';
+                    delFeeEl.className = 'delivery-fee-value';
                     delFeeEl.textContent = `${formatNumber(ship)} MMK`;
                 }
             }
             if (delInfoEl) {
                 if (sub - disc >= threshold) {
                     delInfoEl.textContent = langData.free_delivery_success;
-                    delInfoEl.style.color = '#2ECC71';
+                    delInfoEl.className = 'cart-delivery-info is-free';
                 } else {
                     const diff = Math.max(0, threshold - (sub - disc));
                     delInfoEl.textContent = langData.free_delivery_warning.replace('{num}', formatNumber(diff));
-                    delInfoEl.style.color = 'var(--accent-gold)';
+                    delInfoEl.className = 'cart-delivery-info';
                 }
             }
             if (grandEl) grandEl.textContent = `${formatNumber(cart.grand_total)} MMK`;
@@ -348,7 +356,7 @@
                 renderCart(res.data.cart);
             } catch (err) {
                 const cs = document.getElementById('cart-coupon-status');
-                if (cs) cs.innerHTML = `<span style="color:#E74C3C;">${escapeHtml(err.message)}</span>`;
+                if (cs) cs.innerHTML = `<span class="text-brand-error">${escapeHtml(err.message)}</span>`;
             }
         });
 

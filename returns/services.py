@@ -184,24 +184,40 @@ def update_return_request(ret_req: ReturnRequest, *, action: str, admin_notes: s
             ret_req.pickup_tracking_id = pickup_tracking_id
         ret_req.save()
         if restore_stock:
+            from branches.services import restore_branch_sold_stock
             for item in ret_req.items.select_related('order_item'):
                 if item.order_item.variant_id:
-                    restore_sold_stock(
-                        item.order_item.variant_id,
-                        item.quantity,
-                        reference_id=ret_req.return_number,
-                        actor=manager,
-                        notes=f'Restored from {ret_req.return_number}',
-                    )
+                    if ret_req.order.fulfillment_branch:
+                        restore_branch_sold_stock(
+                            ret_req.order.fulfillment_branch,
+                            item.order_item.variant_id,
+                            item.quantity,
+                            reference_id=ret_req.return_number,
+                            actor=manager,
+                            notes=f'Restored from {ret_req.return_number}',
+                        )
+                    else:
+                        restore_sold_stock(
+                            item.order_item.variant_id,
+                            item.quantity,
+                            reference_id=ret_req.return_number,
+                            actor=manager,
+                            notes=f'Restored from {ret_req.return_number}',
+                        )
         transition_order_status(ret_req.order, Order.STATUS_RETURNED, actor=manager, note=f'Returned parcel received ({ret_req.return_number}).', request=request)
     elif action == 'COMPLETE':
         if ret_req.status != ReturnRequest.STATUS_RECEIVED:
             raise BusinessRuleError('Return/exchange must be RECEIVED before completion.')
         if ret_req.request_type == ReturnRequest.TYPE_EXCHANGE:
+            from branches.services import commit_branch_stock, reserve_branch_stock
             for item in ret_req.items.all():
                 if item.exchange_variant_id:
-                    reserve_stock_for_variant(item.exchange_variant_id, item.quantity, order_number=ret_req.order.order_number, actor=manager)
-                    commit_reserved_stock(item.exchange_variant_id, item.quantity, order_number=ret_req.order.order_number, actor=manager)
+                    if ret_req.order.fulfillment_branch:
+                        reserve_branch_stock(ret_req.order.fulfillment_branch, item.exchange_variant_id, item.quantity, order_number=ret_req.order.order_number, actor=manager)
+                        commit_branch_stock(ret_req.order.fulfillment_branch, item.exchange_variant_id, item.quantity, order_number=ret_req.order.order_number, actor=manager)
+                    else:
+                        reserve_stock_for_variant(item.exchange_variant_id, item.quantity, order_number=ret_req.order.order_number, actor=manager)
+                        commit_reserved_stock(item.exchange_variant_id, item.quantity, order_number=ret_req.order.order_number, actor=manager)
         ret_req.status = ReturnRequest.STATUS_COMPLETED
         ret_req.save()
     else:

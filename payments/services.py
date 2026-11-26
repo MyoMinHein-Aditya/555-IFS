@@ -198,19 +198,25 @@ def verify_payment(
 
     # Commit active stock reservations to sold_qty if not already deducted
     if not order.stock_deducted:
-        reservations = StockReservation.objects.select_for_update().filter(order=order, status=StockReservation.STATUS_ACTIVE)
+        from branches.services import commit_branch_stock, reserve_branch_stock, select_fulfillment_branch
+        reservations = StockReservation.objects.select_for_update().select_related('branch').filter(order=order, status=StockReservation.STATUS_ACTIVE)
         if reservations.exists():
             for res in reservations:
-                commit_reserved_stock(res.variant_id, res.quantity, order_number=order.order_number, actor=manager)
+                if res.branch:
+                    commit_branch_stock(res.branch, res.variant_id, res.quantity, order_number=order.order_number, actor=manager)
+                else:
+                    commit_reserved_stock(res.variant_id, res.quantity, order_number=order.order_number, actor=manager)
                 res.status = StockReservation.STATUS_COMMITTED
                 res.save(update_fields=['status'])
         else:
-            # Re-reserve & commit if reservation had expired or COD
-            from shop.services import reserve_stock_for_variant
+            branch = order.fulfillment_branch or select_fulfillment_branch(
+                [(item.variant, item.quantity) for item in order.items.select_related('variant') if item.variant_id],
+                city=(order.shipping_address_snapshot or {}).get('city', ''),
+            )
             for item in order.items.all():
                 if item.variant_id:
-                    reserve_stock_for_variant(item.variant_id, item.quantity, order_number=order.order_number, actor=manager)
-                    commit_reserved_stock(item.variant_id, item.quantity, order_number=order.order_number, actor=manager)
+                    reserve_branch_stock(branch, item.variant_id, item.quantity, order_number=order.order_number, actor=manager)
+                    commit_branch_stock(branch, item.variant_id, item.quantity, order_number=order.order_number, actor=manager)
         order.stock_deducted = True
 
     prev_order_status = order.order_status

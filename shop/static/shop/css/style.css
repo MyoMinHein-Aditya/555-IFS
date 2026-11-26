@@ -7,21 +7,26 @@
 @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap');
 
 :root {
-    /* Color Palette */
-    --primary-maroon: #7A0C22;   /* Royal velvet red/maroon */
-    --primary-maroon-hover: #5A0818;
-    --accent-gold: #C5A059;       /* Sophisticated champagne gold */
-    --accent-gold-light: #F0E6D2;
-    --accent-marigold: #E67E22;   /* Deep marigold orange */
+    /* Official 5 Brand Colors */
+    --deep-burgundy: #5C1A24;     /* Primary brand identity, CTAs, active nav, headings */
+    --dark-wine: #2D1A1F;         /* Footer, dark sections, banners, overlays */
+    --warm-ivory: #F5EDE6;        /* Main background, surfaces, soft sections */
+    --dusty-rose: #D9A0A7;        /* Soft accents, badges, secondary highlights */
+    --accent-gold: #B89A63;       /* Premium borders, dividers, icons, luxury accents */
+
+    /* Legacy Variable Aliases & Derived Tints */
+    --primary-maroon: var(--deep-burgundy);
+    --primary-maroon-hover: var(--dark-wine);
+    --accent-gold-light: var(--warm-ivory);
     --text-charcoal: #2C2C2C;     /* High readability body text */
-    --bg-cream: #FAF7F2;          /* Luxurious warm off-white background */
+    --bg-cream: var(--warm-ivory);
     --bg-white: #FFFFFF;
-    --border-color: #E6DFD5;
+    --border-color: #E2D5C8;      /* Warm Ivory / Accent Gold derived border tint */
     
     /* Shadows */
-    --shadow-sm: 0 2px 4px rgba(122, 12, 34, 0.05);
-    --shadow-md: 0 8px 16px rgba(122, 12, 34, 0.08);
-    --shadow-lg: 0 16px 32px rgba(122, 12, 34, 0.15);
+    --shadow-sm: 0 2px 4px rgba(45, 26, 31, 0.06);
+    --shadow-md: 0 8px 16px rgba(45, 26, 31, 0.10);
+    --shadow-lg: 0 16px 32px rgba(45, 26, 31, 0.18);
     
     /* Transitions */
     --transition-smooth: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -52,7 +57,7 @@ h1, h2, h3, h4, h5, .brand-title {
     position: sticky;
     top: 0;
     z-index: 100;
-    background: rgba(250, 247, 242, 0.9);
+    background: rgba(245, 237, 230, 0.92);
     backdrop-filter: blur(12px);
     -webkit-backdrop-filter: blur(12px);
     border-bottom: 2px solid var(--accent-gold);
@@ -121,8 +126,8 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .search-input:focus {
-    border-color: var(--primary-maroon);
-    box-shadow: 0 0 0 3px rgba(122, 12, 34, 0.1);
+    border-color: var(--deep-burgundy);
+    box-shadow: 0 0 0 3px rgba(92, 26, 36, 0.12);
 }
 
 .search-submit-btn {
@@ -189,8 +194,8 @@ h1, h2, h3, h4, h5, .brand-title {
 
 /* Premium Hero Section */
 .hero-section {
-    background: linear-gradient(135deg, #4A0514 0%, var(--primary-maroon) 100%);
-    color: white;
+    background-color: var(--dark-wine);
+    color: var(--bg-white);
     padding: 60px 8% 80px;
     text-align: center;
     position: relative;
@@ -207,8 +212,8 @@ h1, h2, h3, h4, h5, .brand-title {
     left: 0;
     width: 100%;
     height: 100%;
-    opacity: 0.05;
-    background-image: radial-gradient(var(--accent-gold) 1.5px, transparent 1.5px), radial-gradient(var(--accent-gold) 1.5px, var(--primary-maroon) 1.5px);
+    opacity: 0.06;
+    background-image: radial-gradient(var(--accent-gold) 1.5px, transparent 1.5px), radial-gradient(var(--accent-gold) 1.5px, var(--dark-wine) 1.5px);
     background-size: 40px 40px;
     background-position: 0 0, 20px 20px;
     pointer-events: none;
@@ -239,7 +244,7 @@ h1, h2, h3, h4, h5, .brand-title {
 .hero-description {
     font-size: 1.1rem;
     font-weight: 300;
-    color: var(--accent-gold-light);
+    color: var(--warm-ivory);
     margin-bottom: 30px;
     max-width: 650px;
     margin-left: auto;
@@ -250,8 +255,9 @@ h1, h2, h3, h4, h5, .brand-title {
 .hero-cta-btn {
     display: inline-block;
     padding: 12px 35px;
-    background: var(--accent-gold);
-    color: var(--primary-maroon);
+    background: var(--deep-burgundy);
+    color: var(--bg-white);
+    border: 2px solid var(--accent-gold);
     font-weight: 700;
     text-decoration: none;
     border-radius: 30px;
@@ -263,10 +269,10 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .hero-cta-btn:hover {
-    background: white;
-    color: var(--primary-maroon);
+    background: var(--accent-gold);
+    color: var(--dark-wine);
     transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(255,255,255,0.2);
+    box-shadow: 0 6px 20px rgba(184, 154, 99, 0.25);
 }
 
 /* Category & Filter Navigation Bar */
@@ -339,7 +345,7 @@ h1, h2, h3, h4, h5, .brand-title {
     transition: var(--transition-smooth);
     appearance: none;
     -webkit-appearance: none;
-    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%237A0C22' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%235C1A24' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
     background-repeat: no-repeat;
     background-position: right 10px center;
     background-size: 15px;
@@ -430,17 +436,17 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .badge-new {
     background-color: var(--accent-gold);
-    color: var(--primary-maroon);
+    color: var(--dark-wine);
 }
 
 .badge-low-stock {
-    background-color: var(--accent-marigold);
-    color: white;
+    background-color: var(--dusty-rose);
+    color: var(--dark-wine);
 }
 
 .badge-sold-out {
-    background-color: #888;
-    color: white;
+    background-color: var(--dark-wine);
+    color: var(--warm-ivory);
 }
 
 /* Product Info */
@@ -462,10 +468,12 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .product-title {
     font-size: 1.15rem;
+    line-height: 1.35;
     color: var(--text-charcoal);
     margin-bottom: 8px;
     font-weight: 600;
-    height: 48px; /* Fixed height for visual grid alignment */
+    min-height: 48px;
+    height: auto;
     overflow: hidden;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -475,7 +483,7 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .product-title:hover {
-    color: var(--primary-maroon);
+    color: var(--deep-burgundy);
 }
 
 .product-meta {
@@ -489,21 +497,21 @@ h1, h2, h3, h4, h5, .brand-title {
 .product-price {
     font-size: 1.2rem;
     font-weight: 700;
-    color: var(--primary-maroon);
+    color: var(--deep-burgundy);
 }
 
 .stock-status {
     font-size: 0.8rem;
     font-weight: 600;
-    color: #2ECC71; /* Bright green */
+    color: var(--deep-burgundy);
 }
 
 .stock-status.sold-out {
-    color: #E74C3C; /* Red */
+    color: #666;
 }
 
 .stock-status.low-stock {
-    color: var(--accent-marigold);
+    color: var(--dark-wine);
 }
 
 /* Add to Cart / Checkout Buttons */
@@ -543,30 +551,31 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .btn-accent {
     background-color: var(--accent-gold);
-    color: var(--primary-maroon);
+    color: var(--dark-wine);
 }
 
 .btn-accent:hover:not(:disabled) {
-    background-color: #e5bf73;
+    background-color: var(--dusty-rose);
+    color: var(--dark-wine);
     transform: translateY(-1px);
 }
 
 .btn-outline {
     background-color: transparent;
-    border: 2px solid var(--primary-maroon);
-    color: var(--primary-maroon);
+    border: 2px solid var(--deep-burgundy);
+    color: var(--deep-burgundy);
 }
 
 .btn-outline:hover:not(:disabled) {
-    background-color: var(--primary-maroon);
+    background-color: var(--deep-burgundy);
     color: white;
 }
 
 .btn:disabled {
-    background-color: #DDD;
-    color: #888;
+    background-color: #E2D5C8;
+    color: #666;
     cursor: not-allowed;
-    border-color: #DDD;
+    border-color: #E2D5C8;
 }
 
 /* Empty Search / Category Results State */
@@ -792,7 +801,7 @@ h1, h2, h3, h4, h5, .brand-title {
 .cart-item-remove {
     background: transparent;
     border: none;
-    color: #E74C3C;
+    color: var(--deep-burgundy);
     cursor: pointer;
     font-size: 0.8rem;
     font-weight: 600;
@@ -805,7 +814,7 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .cart-empty-msg {
     text-align: center;
-    color: #888;
+    color: #666;
     margin-top: 50px;
     font-size: 1rem;
     font-weight: 500;
@@ -844,8 +853,8 @@ h1, h2, h3, h4, h5, .brand-title {
 .cart-checkout-btn {
     width: 100%;
     padding: 14px 20px;
-    background-color: #7360F2; /* Official Viber Purple */
-    color: white;
+    background-color: var(--deep-burgundy);
+    color: var(--bg-white);
     font-weight: 700;
     border: none;
     border-radius: 30px;
@@ -856,14 +865,14 @@ h1, h2, h3, h4, h5, .brand-title {
     justify-content: center;
     gap: 10px;
     transition: var(--transition-smooth);
-    box-shadow: 0 4px 10px rgba(115, 96, 242, 0.3);
+    box-shadow: 0 4px 10px rgba(92, 26, 36, 0.25);
     text-transform: uppercase;
 }
 
 .cart-checkout-btn:hover {
-    background-color: #5b4bc4;
+    background-color: var(--dark-wine);
     transform: translateY(-2px);
-    box-shadow: 0 6px 15px rgba(115, 96, 242, 0.4);
+    box-shadow: 0 6px 15px rgba(45, 26, 31, 0.35);
 }
 
 .cart-checkout-btn svg {
@@ -999,18 +1008,19 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .modal-status-badge.in-stock {
-    background-color: rgba(46, 204, 113, 0.15);
-    color: #2ECC71;
+    background-color: rgba(184, 154, 99, 0.2);
+    color: var(--dark-wine);
+    border: 1px solid var(--accent-gold);
 }
 
 .modal-status-badge.sold-out {
-    background-color: rgba(231, 76, 60, 0.15);
-    color: #E74C3C;
+    background-color: rgba(45, 26, 31, 0.12);
+    color: var(--dark-wine);
 }
 
 .modal-status-badge.low-stock {
-    background-color: rgba(230, 126, 34, 0.15);
-    color: var(--accent-marigold);
+    background-color: rgba(217, 160, 167, 0.3);
+    color: var(--deep-burgundy);
 }
 
 .modal-description {
@@ -1031,8 +1041,8 @@ h1, h2, h3, h4, h5, .brand-title {
 
 /* Premium Footer */
 .footer {
-    background-color: #38030C; /* Rich deep maroon velvet black */
-    color: var(--accent-gold-light);
+    background-color: var(--dark-wine);
+    color: var(--warm-ivory);
     border-top: 3px solid var(--accent-gold);
     padding: 60px 5% 30px;
 }
@@ -1067,7 +1077,7 @@ h1, h2, h3, h4, h5, .brand-title {
 .footer-col p {
     font-size: 0.9rem;
     margin-bottom: 12px;
-    color: #D3C3B2;
+    color: rgba(245, 237, 230, 0.88);
 }
 
 .footer-col ul {
@@ -1080,7 +1090,7 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .footer-col ul li a {
-    color: #D3C3B2;
+    color: rgba(245, 237, 230, 0.88);
     text-decoration: none;
     transition: var(--transition-smooth);
 }
@@ -1100,7 +1110,7 @@ h1, h2, h3, h4, h5, .brand-title {
     width: 36px;
     height: 36px;
     background-color: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(197, 160, 89, 0.3);
+    border: 1px solid rgba(184, 154, 99, 0.35);
     border-radius: 50%;
     display: flex;
     align-items: center;
@@ -1113,7 +1123,7 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .social-icon:hover {
     background-color: var(--accent-gold);
-    color: var(--primary-maroon);
+    color: var(--dark-wine);
     transform: translateY(-3px);
 }
 
@@ -1121,7 +1131,7 @@ h1, h2, h3, h4, h5, .brand-title {
     max-width: 1200px;
     margin: 0 auto;
     padding-top: 30px;
-    border-top: 1px solid rgba(197, 160, 89, 0.15);
+    border-top: 1px solid rgba(184, 154, 99, 0.2);
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1131,7 +1141,7 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .footer-bottom p {
     font-size: 0.85rem;
-    color: #9C8E7E;
+    color: rgba(245, 237, 230, 0.72);
 }
 
 .footer-bottom-links {
@@ -1141,7 +1151,7 @@ h1, h2, h3, h4, h5, .brand-title {
 
 .footer-bottom-links a {
     font-size: 0.85rem;
-    color: #9C8E7E;
+    color: rgba(245, 237, 230, 0.72);
     text-decoration: none;
     transition: var(--transition-smooth);
 }
@@ -1153,13 +1163,13 @@ h1, h2, h3, h4, h5, .brand-title {
 /* Animations */
 @keyframes pulse {
     0% {
-        box-shadow: 0 0 0 0 rgba(122, 12, 34, 0.4);
+        box-shadow: 0 0 0 0 rgba(92, 26, 36, 0.4);
     }
     70% {
-        box-shadow: 0 0 0 8px rgba(122, 12, 34, 0);
+        box-shadow: 0 0 0 8px rgba(92, 26, 36, 0);
     }
     100% {
-        box-shadow: 0 0 0 0 rgba(122, 12, 34, 0);
+        box-shadow: 0 0 0 0 rgba(92, 26, 36, 0);
     }
 }
 
@@ -1275,7 +1285,7 @@ h1, h2, h3, h4, h5, .brand-title {
     font-size: 0.8rem;
     font-weight: 700;
     cursor: pointer;
-    color: #888;
+    color: #666;
     transition: var(--transition-smooth);
     padding: 2px 6px;
     outline: none;
@@ -1316,7 +1326,7 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .nav-link-manager {
-    background: var(--accent-gold-light);
+    background: rgba(217, 160, 167, 0.22);
     border-color: var(--accent-gold);
 }
 
@@ -1372,11 +1382,11 @@ h1, h2, h3, h4, h5, .brand-title {
 }
 
 .cart-warnings {
-    background: #FFF3CD;
-    color: #856404;
+    background: rgba(217, 160, 167, 0.22);
+    color: var(--dark-wine);
     padding: 10px 15px;
     font-size: 0.82rem;
-    border-bottom: 1px solid #FFEEBA;
+    border-bottom: 1px solid var(--dusty-rose);
 }
 
 .coupon-row {
@@ -1534,7 +1544,7 @@ dialog.store-dialog::backdrop {
 }
 
 .store-input:user-invalid {
-    border-color: #C0392B;
+    border-color: var(--deep-burgundy);
 }
 
 .payment-fieldset {
@@ -1614,15 +1624,15 @@ dialog.store-dialog::backdrop {
 
 .form-error-banner,
 .form-status-banner.error {
-    background: #FDECEA;
-    color: #A93226;
-    border: 1px solid #F5B7B1;
+    background: rgba(92, 26, 36, 0.08);
+    color: var(--deep-burgundy);
+    border: 1px solid var(--dusty-rose);
 }
 
 .form-status-banner.success {
-    background: #E9F7EF;
-    color: #1E8449;
-    border: 1px solid #A9DFBF;
+    background: rgba(184, 154, 99, 0.16);
+    color: var(--dark-wine);
+    border: 1px solid var(--accent-gold);
 }
 
 /* Subpages & Manager Dashboard */
@@ -1713,8 +1723,9 @@ dialog.store-dialog::backdrop {
 
 .status-pill {
     display: inline-block;
-    background: var(--accent-gold-light);
-    color: var(--primary-maroon);
+    background: rgba(217, 160, 167, 0.25);
+    color: var(--deep-burgundy);
+    border: 1px solid var(--dusty-rose);
     padding: 3px 10px;
     border-radius: 12px;
     font-size: 0.75rem;
@@ -1774,7 +1785,7 @@ dialog.store-dialog::backdrop {
 
 .order-filter-pill.active {
     background: var(--accent-gold);
-    color: var(--primary-maroon);
+    color: var(--dark-wine);
     border-color: var(--accent-gold);
 }
 
@@ -1848,4 +1859,43 @@ dialog.store-dialog::backdrop {
     .kbzpay-details-grid {
         grid-template-columns: 1fr;
     }
+}
+
+/* Brand Semantic Helpers */
+.text-brand-highlight,
+.cart-discount-value,
+.delivery-fee-value.is-free,
+.cart-delivery-info.is-free {
+    color: var(--deep-burgundy);
+    font-weight: 600;
+}
+
+.delivery-fee-value {
+    font-weight: 600;
+    color: var(--text-charcoal);
+}
+
+.cart-delivery-info {
+    font-size: 0.75rem;
+    text-align: right;
+    color: var(--dark-wine);
+    margin-top: -5px;
+    margin-bottom: 10px;
+    font-weight: 600;
+}
+
+.text-brand-error {
+    color: var(--deep-burgundy);
+    font-weight: 600;
+}
+
+.btn-danger-brand {
+    border-color: var(--deep-burgundy);
+    color: var(--deep-burgundy);
+}
+
+.btn-danger-brand:hover:not(:disabled) {
+    background-color: var(--dark-wine);
+    border-color: var(--dark-wine);
+    color: var(--bg-white);
 }

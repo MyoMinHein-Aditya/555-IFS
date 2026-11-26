@@ -107,3 +107,16 @@ def policy_page(request, policy_type: str):
         'policy_type': policy_type,
         'store_settings': StoreSettings.get_solo(),
     })
+
+
+@ensure_csrf_cookie
+def locations_page(request):
+    from branches.models import Branch
+    from branches.services import seed_official_branches, serialize_public_branch
+    seed_official_branches()
+    branches = [serialize_public_branch(b) for b in Branch.objects.all().order_by('fulfillment_priority', 'code')]
+    return render(request, 'shop/locations.html', {
+        'branches': branches,
+        'store_settings': StoreSettings.get_solo(),
+        'is_manager': user_is_staff_member(request.user),
+    })

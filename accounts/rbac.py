@@ -25,6 +25,9 @@ PERMISSIONS_CATALOG = [
     ('customers.view', 'View Customer Profiles & Order History', 'customers'),
     ('customers.manage', 'Update Customer Status & Support Notes', 'customers'),
     ('analytics.view', 'View Sales & Store Analytics', 'analytics'),
+    ('branches.view', 'View Assigned Branches & Branch Inventory', 'branches'),
+    ('branches.manage', 'Manage All Branches, Staff & Fulfillment Overrides', 'branches'),
+    ('branches.transfer', 'Transfer Stock Between Branches', 'branches'),
     ('settings.manage', 'Manage Store, KBZPay, Tax & Policy Settings', 'settings'),
     ('roles.manage', 'Manage Staff Roles & Permissions', 'rbac'),
     ('audit.view', 'View Security & Operational Audit Logs', 'audit'),
@@ -45,14 +48,29 @@ ROLE_DEFINITIONS = {
         'permissions': [
             'catalog.view', 'catalog.manage',
             'inventory.view', 'inventory.adjust',
+            'branches.view', 'branches.transfer',
             'orders.view',
+        ],
+    },
+    'branch_manager': {
+        'name': 'Branch Manager',
+        'description': 'Manages inventory, orders, and operations strictly within assigned branches.',
+        'permissions': [
+            'catalog.view',
+            'inventory.view', 'inventory.adjust',
+            'branches.view', 'branches.transfer',
+            'orders.view', 'orders.manage', 'orders.cancel',
+            'payments.view', 'payments.verify',
+            'shipping.view', 'shipping.manage',
+            'returns.view', 'returns.manage',
+            'customers.view',
         ],
     },
     'order_manager': {
         'name': 'Order Manager',
         'description': 'Manages order processing, KBZPay payment verification, packing, delivery dispatch, and returns.',
         'permissions': [
-            'catalog.view', 'inventory.view',
+            'catalog.view', 'inventory.view', 'branches.view',
             'orders.view', 'orders.manage', 'orders.cancel',
             'payments.view', 'payments.verify',
             'shipping.view', 'shipping.manage',
@@ -137,5 +155,18 @@ def user_is_staff_member(user) -> bool:
         return False
     if user.is_superuser or user.is_staff:
         return True
-    staff_roles = {'super_admin', 'store_admin', 'order_manager', 'inventory_manager', 'support_staff'}
+    staff_roles = {'super_admin', 'store_admin', 'branch_manager', 'order_manager', 'inventory_manager', 'support_staff'}
     return bool(set(get_user_roles(user)) & staff_roles)
+
+
+def user_can_access_branch(user, branch) -> bool:
+    """Enforce branch-level authorization: global admins see all; branch staff/managers only assigned branches."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False) or user_has_permission(user, 'branches.manage'):
+        return True
+    if branch is None:
+        return False
+    if branch.manager_id == user.id:
+        return True
+    return branch.staff.filter(id=user.id).exists()

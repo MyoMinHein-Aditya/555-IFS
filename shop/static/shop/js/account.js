@@ -62,7 +62,7 @@
                     <div class="order-card-actions">
                         <a href="/orders/track/?order=${encodeURIComponent(o.order_number)}" class="btn btn-outline" style="flex:0 0 auto;">Track / Pay / Invoice</a>
                         ${['PENDING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAYMENT_VERIFICATION', 'CONFIRMED'].includes(o.order_status)
-                            ? `<button type="button" class="btn btn-outline js-cancel-order" data-order="${esc(o.order_number)}" style="flex:0 0 auto;border-color:#E74C3C;color:#E74C3C;">Cancel Order</button>`
+                            ? `<button type="button" class="btn btn-outline btn-danger-brand js-cancel-order" data-order="${esc(o.order_number)}" style="flex:0 0 auto;">Cancel Order</button>`
                             : ''}
                     </div>
                 </div>

@@ -118,6 +118,19 @@ def get_analytics_summary(params: dict) -> dict:
     for row in coupon_performance:
         row['total_discount'] = str(row['total_discount'] or Decimal('0.00'))
 
+    branch_performance = list(
+        valid_orders.filter(fulfillment_branch__isnull=False)
+        .values('fulfillment_branch__code', 'fulfillment_branch__name')
+        .annotate(
+            total_orders=Count('id'),
+            paid_orders=Count('id', filter=Q(payment_status__in=[Payment.STATUS_PAID, Payment.STATUS_PARTIALLY_REFUNDED])),
+            revenue=Sum('grand_total', filter=Q(payment_status__in=[Payment.STATUS_PAID, Payment.STATUS_PARTIALLY_REFUNDED])),
+        )
+        .order_by('fulfillment_branch__code')
+    )
+    for row in branch_performance:
+        row['revenue'] = str(row['revenue'] or Decimal('0.00'))
+
     return {
         'kpis': {
             'total_orders': total_orders,
@@ -149,4 +162,5 @@ def get_analytics_summary(params: dict) -> dict:
         'top_products': top_products,
         'category_performance': category_performance,
         'coupon_performance': coupon_performance,
+        'branch_performance': branch_performance,
     }

@@ -41,8 +41,9 @@
             </search>
         </div>
 
-        <!-- Actions (Account, Track, Cart & Language) -->
+        <!-- Actions (Locations, Account, Track, Cart & Language) -->
         <div class="nav-actions">
+            <a href="/locations/" class="nav-link-pill" data-translate="nav_locations">📍 Locations</a>
             <a href="{% url 'shop:order_track' %}" class="nav-link-pill" data-translate="nav_track">📦 Track Order</a>
             <a href="{% url 'shop:account' %}" class="nav-link-pill" id="nav-account-link">
                 {% if user.is_authenticated %}👤 {{ user.first_name|default:user.username }}{% else %}👤 <span data-translate="nav_account">Account</span>{% endif %}
@@ -223,13 +224,13 @@
                 </div>
                 <div class="cart-total-row" id="cart-discount-row" hidden>
                     <span>Discount:</span>
-                    <span id="cart-discount" style="color: #2ECC71;">-0 MMK</span>
+                    <span id="cart-discount" class="cart-discount-value">-0 MMK</span>
                 </div>
                 <div class="cart-total-row">
                     <span data-translate="cart_delivery_label">Delivery Charge:</span>
-                    <span id="cart-delivery-fee" style="font-weight: 600; color: #2ECC71;">FREE</span>
+                    <span id="cart-delivery-fee" class="delivery-fee-value is-free">FREE</span>
                 </div>
-                <div id="cart-delivery-info" style="font-size: 0.75rem; text-align: right; color: var(--accent-gold); margin-top: -5px; margin-bottom: 10px; font-weight: 600;"></div>
+                <div id="cart-delivery-info" class="cart-delivery-info"></div>
                 <div class="cart-total-row grand-total">
                     <span data-translate="cart_grand_total_label">Grand Total:</span>
                     <span id="cart-grandtotal">0 MMK</span>
@@ -418,9 +419,14 @@
             <div class="footer-col">
                 <h3 data-translate="footer_col_support">Delivery & Support</h3>
                 <p>📍 {{ store_settings.store_address }}</p>
-                <p>📞 <span data-translate="footer_phone">Phone</span>: {{ store_settings.store_phone }}</p>
-                <p>🕒 <span data-translate="footer_hours">Hours</span>: {{ store_settings.support_hours }}</p>
-                <p style="margin-top: 15px; border-top: 1px solid rgba(197, 160, 89, 0.15); padding-top: 10px; font-size: 0.85rem; font-style: italic; color: var(--accent-gold);" data-translate="footer_policy_note">
+                {% if store_settings.store_phone %}
+                    <p>📞 <span data-translate="footer_phone">Phone</span>: {{ store_settings.store_phone }}</p>
+                {% endif %}
+                {% if store_settings.support_hours %}
+                    <p>🕒 <span data-translate="footer_hours">Hours</span>: {{ store_settings.support_hours }}</p>
+                {% endif %}
+                <p><a href="/locations/" style="color: var(--accent-gold); text-decoration: none; font-weight: 600;" data-translate="nav_locations">📍 Locations</a></p>
+                <p style="margin-top: 15px; border-top: 1px solid rgba(184, 154, 99, 0.2); padding-top: 10px; font-size: 0.85rem; font-style: italic; color: var(--accent-gold);" data-translate="footer_policy_note">
                     🛵 Downtown Yangon delivery: Same-Day / Next-Day.<br>
                     💳 Pay securely via KBZPay (manual manager verification) or eligible Cash on Delivery.
                 </p>
@@ -430,6 +436,7 @@
         <div class="footer-bottom">
             <p data-translate="footer_copy">&copy; 2026 {{ store_settings.store_name }}. All Rights Reserved. Yangon, Myanmar.</p>
             <div class="footer-bottom-links">
+                <a href="/locations/" data-translate="nav_locations">📍 Locations</a>
                 <a href="{% url 'shop:privacy_policy' %}" data-translate="footer_privacy">Privacy Policy</a>
                 <a href="{% url 'shop:terms_of_service' %}" data-translate="footer_terms">Terms of Service</a>
             </div>

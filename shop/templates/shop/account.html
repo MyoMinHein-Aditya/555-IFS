@@ -18,6 +18,7 @@
         </a>
         <div class="nav-actions">
             <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Shop</a>
+            <a href="/locations/" class="nav-link-pill">📍 Locations</a>
             <a href="{% url 'shop:order_track' %}" class="nav-link-pill">📦 Track Order</a>
             {% if is_manager %}
                 <a href="{% url 'shop:manager_dashboard' %}" class="nav-link-pill nav-link-manager">⚙️ Manager</a>

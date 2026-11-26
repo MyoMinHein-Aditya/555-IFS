@@ -271,7 +271,16 @@ def admin_inventory_bulk_api(request):
 @require_methods('GET')
 @require_permission('orders.view')
 def admin_orders_list_api(request):
-    qs = Order.objects.prefetch_related('items', 'payments', 'shipments__tracking_events', 'status_history', 'notification_logs')
+    from accounts.rbac import user_has_permission
+    qs = Order.objects.select_related('fulfillment_branch').prefetch_related('items', 'payments', 'shipments__tracking_events', 'status_history', 'notification_logs')
+    if not (request.user.is_superuser or user_has_permission(request.user, 'branches.manage')):
+        # Branch managers/staff only see orders for their assigned branches (if assigned to any branch)
+        from branches.models import Branch
+        assigned = Branch.objects.filter(Q(manager=request.user) | Q(staff=request.user))
+        if assigned.exists():
+            qs = qs.filter(fulfillment_branch__in=assigned)
+    if request.GET.get('branch'):
+        qs = qs.filter(fulfillment_branch__code=request.GET['branch'].upper())
     tab = (request.GET.get('tab') or '').lower()
     if tab == 'new':
         qs = qs.filter(order_status__in=[Order.STATUS_PENDING_PAYMENT, Order.STATUS_CONFIRMED])

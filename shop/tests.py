@@ -17,6 +17,8 @@ from django.utils import timezone
 
 from accounts.models import Role, UserRole
 from accounts.rbac import seed_rbac
+from branches.models import Branch, BranchInventory
+from branches.services import seed_official_branches
 from core.models import AuditLog, StoreSettings
 from notifications.models import CustomerNotification, NotificationLog
 from orders.models import Coupon, Order
@@ -70,6 +72,15 @@ class BaseStoreTestCase(TestCase):
             reserved_qty=0,
             sold_qty=0,
             low_stock_threshold=2,
+        )
+        seed_official_branches()
+        self.mdy_branch = Branch.objects.get(code='MDY')
+        self.ygn_branch = Branch.objects.get(code='YGN')
+        BranchInventory.objects.update_or_create(
+            branch=self.mdy_branch, variant=self.variant, defaults={'available_qty': 5, 'low_stock_threshold': 2}
+        )
+        BranchInventory.objects.update_or_create(
+            branch=self.ygn_branch, variant=self.variant, defaults={'available_qty': 0, 'low_stock_threshold': 2}
         )
 
         self.customer = User.objects.create_user(username='cust1@example.com', email='cust1@example.com', password='StrongPass123!')
@@ -418,3 +429,111 @@ class StorefrontPagesAndAnalyticsTests(BaseStoreTestCase):
         self.assertEqual(kpis['cancelled_orders'], 1)
         self.assertEqual(Decimal(kpis['recognized_revenue']), Decimal('0.00'))
         self.assertEqual(Decimal(kpis['gross_sales']), Decimal('0.00'))
+
+
+class MultiBranchAndFulfillmentTests(BaseStoreTestCase):
+    def test_official_branches_and_locations_page(self):
+        self.assertEqual(self.mdy_branch.name, '555 Indian Fashion Store Mandalay')
+        self.assertEqual(self.mdy_branch.address, '239, 28th St., between 81st and 82nd St., Mandalay, Myanmar')
+        self.assertEqual(self.mdy_branch.branch_type, Branch.TYPE_PRIMARY)
+        self.assertTrue(self.mdy_branch.is_default_fulfillment)
+        self.assertEqual(self.mdy_branch.fulfillment_priority, 1)
+        self.assertEqual(self.mdy_branch.contact_number, '')
+        self.assertEqual(self.mdy_branch.opening_hours, '')
+
+        self.assertEqual(self.ygn_branch.name, '555 Indian Fashion Store Yangon')
+        self.assertEqual(self.ygn_branch.address, '98, 27th St, Yangon, Myanmar (Burma)')
+        self.assertEqual(self.ygn_branch.branch_type, Branch.TYPE_SECONDARY)
+        self.assertFalse(self.ygn_branch.is_default_fulfillment)
+        self.assertEqual(self.ygn_branch.fulfillment_priority, 2)
+        self.assertEqual(self.ygn_branch.contact_number, '')
+        self.assertEqual(self.ygn_branch.opening_hours, '')
+
+        resp = self.client.get('/locations/')
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('555 Indian Fashion Store Mandalay', html)
+        self.assertIn('555 Indian Fashion Store Yangon', html)
+        self.assertIn('239, 28th St., between 81st and 82nd St., Mandalay, Myanmar', html)
+        self.assertIn('98, 27th St, Yangon, Myanmar (Burma)', html)
+
+        api_resp = self.client.get('/api/v1/branches')
+        self.assertEqual(api_resp.status_code, 200)
+        codes = [b['code'] for b in api_resp.json()['data']['branches']]
+        self.assertEqual(codes, ['MDY', 'YGN'])
+
+    def test_mandalay_priority_and_yangon_fallback_and_override(self):
+        # Independent inventories: MDY=2, YGN=4 (total=6)
+        BranchInventory.objects.filter(branch=self.mdy_branch, variant=self.variant).update(available_qty=2)
+        BranchInventory.objects.filter(branch=self.ygn_branch, variant=self.variant).update(available_qty=4)
+        from branches.services import sync_variant_aggregate_inventory
+        sync_variant_aggregate_inventory(self.variant)
+
+        cust_headers = self.auth_headers('cust1@example.com')
+        admin_headers = self.auth_headers('admin@example.com')
+
+        # 1. Order qty 2 -> MDY has 2 -> prefers MDY
+        self.client.post('/api/v1/cart/items', data=json.dumps({'variant_id': self.variant.id, 'quantity': 2}), content_type='application/json', **cust_headers)
+        r1 = self.client.post('/api/v1/checkout/place-order', data=json.dumps({
+            'customer_name': 'Aye Aye', 'customer_phone': '09111222333', 'payment_method': 'COD',
+            'shipping_address': {'recipient_name': 'Aye Aye', 'phone': '09111222333', 'township': 'Sanchaung', 'city': 'Yangon', 'address_line1': '10 Main St'},
+        }), content_type='application/json', **cust_headers)
+        self.assertEqual(r1.status_code, 201)
+        o1_num = r1.json()['data']['order']['order_number']
+        # Internal branch routing is hidden from customer response
+        self.assertNotIn('fulfillment_branch', r1.json()['data']['order'])
+        self.assertEqual(Order.objects.get(order_number=o1_num).fulfillment_branch.code, 'MDY')
+        self.assertEqual(BranchInventory.objects.get(branch=self.mdy_branch, variant=self.variant).available_qty, 0)
+        self.assertEqual(BranchInventory.objects.get(branch=self.ygn_branch, variant=self.variant).available_qty, 4)
+
+        # 2. Order qty 3 -> MDY has 0, YGN has 4 -> falls back to YGN
+        self.client.post('/api/v1/cart/items', data=json.dumps({'variant_id': self.variant.id, 'quantity': 3}), content_type='application/json', **cust_headers)
+        r2 = self.client.post('/api/v1/checkout/place-order', data=json.dumps({
+            'customer_name': 'Aye Aye', 'customer_phone': '09111222333', 'payment_method': 'KBZPAY',
+            'shipping_address': {'recipient_name': 'Aye Aye', 'phone': '09111222333', 'township': 'Sanchaung', 'city': 'Yangon', 'address_line1': '10 Main St'},
+        }), content_type='application/json', **cust_headers)
+        self.assertEqual(r2.status_code, 201)
+        o2_num = r2.json()['data']['order']['order_number']
+        self.assertEqual(Order.objects.get(order_number=o2_num).fulfillment_branch.code, 'YGN')
+        self.assertEqual(BranchInventory.objects.get(branch=self.ygn_branch, variant=self.variant).available_qty, 1)
+
+        # 3. Unserviceable address rejected
+        self.client.post('/api/v1/cart/items', data=json.dumps({'variant_id': self.variant.id, 'quantity': 1}), content_type='application/json', **cust_headers)
+        r_unserv = self.client.post('/api/v1/checkout/place-order', data=json.dumps({
+            'customer_name': 'Aye Aye', 'customer_phone': '09111222333', 'payment_method': 'KBZPAY',
+            'shipping_address': {'recipient_name': 'Aye Aye', 'phone': '09111222333', 'township': 'UnknownTown', 'city': 'RemoteCity', 'address_line1': '1 Rd'},
+        }), content_type='application/json', **cust_headers)
+        self.assertEqual(r_unserv.status_code, 422)
+
+        # 4. Transfer 1 unit from YGN -> MDY and manually override o2_num? Wait: restore MDY stock first via admin & test override
+        self.client.post(f'/api/v1/admin/branches/MDY/inventory/{self.variant.id}/adjust', data=json.dumps({'set_available_qty': 5, 'notes': 'Restock MDY'}), content_type='application/json', **admin_headers)
+        r_ovr = self.client.post(f'/api/v1/admin/orders/{o2_num}/assign-branch', data=json.dumps({'branch_code': 'MDY', 'reason': 'Consolidate dispatch'}), content_type='application/json', **admin_headers)
+        self.assertEqual(r_ovr.status_code, 200)
+        self.assertEqual(Order.objects.get(order_number=o2_num).fulfillment_branch.code, 'MDY')
+        self.assertTrue(AuditLog.objects.filter(action='ORDER_BRANCH_OVERRIDDEN', entity_id=o2_num).exists())
+
+    def test_branch_transfer_damaged_stock_and_branch_manager_permissions(self):
+        mdy_mgr = User.objects.create_user(username='mdymgr@example.com', email='mdymgr@example.com', password='StrongPass123!', is_staff=True)
+        UserRole.objects.create(user=mdy_mgr, role=Role.objects.get(slug='branch_manager'))
+        self.mdy_branch.manager = mdy_mgr
+        self.mdy_branch.save(update_fields=['manager'])
+
+        mdy_headers = self.auth_headers('mdymgr@example.com')
+
+        # MDY manager CAN manage MDY inventory, mark damaged, and transfer out of MDY -> YGN
+        r_mdy = self.client.get('/api/v1/admin/branches/MDY/inventory', **mdy_headers)
+        self.assertEqual(r_mdy.status_code, 200)
+
+        r_dmg = self.client.post(f'/api/v1/admin/branches/MDY/inventory/{self.variant.id}/adjust', data=json.dumps({'damaged_delta': 1, 'notes': 'Water stain'}), content_type='application/json', **mdy_headers)
+        self.assertEqual(r_dmg.status_code, 200)
+        self.assertEqual(r_dmg.json()['data']['branch_inventory']['available_qty'], 4)
+        self.assertEqual(r_dmg.json()['data']['branch_inventory']['damaged_qty'], 1)
+
+        r_trf = self.client.post('/api/v1/admin/branches/transfers', data=json.dumps({'from_branch_code': 'MDY', 'to_branch_code': 'YGN', 'variant_id': self.variant.id, 'quantity': 2, 'notes': 'Rebalance'}), content_type='application/json', **mdy_headers)
+        self.assertEqual(r_trf.status_code, 201)
+        self.assertEqual(BranchInventory.objects.get(branch=self.mdy_branch, variant=self.variant).available_qty, 2)
+        self.assertEqual(BranchInventory.objects.get(branch=self.ygn_branch, variant=self.variant).available_qty, 2)
+
+        # MDY manager CANNOT view/modify YGN branch inventory or details
+        self.assertEqual(self.client.get('/api/v1/admin/branches/YGN/inventory', **mdy_headers).status_code, 403)
+        self.assertEqual(self.client.patch('/api/v1/admin/branches/YGN', data=json.dumps({'contact_number': '09000'}), content_type='application/json', **mdy_headers).status_code, 403)

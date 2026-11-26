@@ -5,6 +5,7 @@ app_name = 'shop'
 
 urlpatterns = [
     path('', views.product_list, name='product_list'),
+    path('locations/', views.locations_page, name='locations'),
     path('account/', views.account_page, name='account'),
     path('orders/track/', views.order_track_page, name='order_track'),
     path('manager/', views.manager_dashboard_page, name='manager_dashboard'),

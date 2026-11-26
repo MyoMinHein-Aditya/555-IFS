@@ -34,6 +34,7 @@ INSTALLED_APPS = [
     'django.contrib.humanize',
     'core',
     'accounts',
+    'branches',
     'shop',
     'orders',
     'payments',

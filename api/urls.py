@@ -1,12 +1,13 @@
 """Versioned /api/v1/ URL routing."""
 
 from django.urls import path
-from . import views_admin, views_auth, views_catalog, views_shopping, views_webhooks
+from . import views_admin, views_auth, views_branches, views_catalog, views_shopping, views_webhooks
 
 urlpatterns = [
     # Health & Public Store Settings
     path('health', views_webhooks.health_check, name='api_health'),
     path('settings', views_webhooks.public_settings_api, name='api_public_settings'),
+    path('branches', views_branches.public_branches_api, name='api_public_branches'),
 
     # Auth, Users & Addresses
     path('auth/register', views_auth.auth_register, name='api_auth_register'),
@@ -100,4 +101,12 @@ urlpatterns = [
     path('admin/audit-logs', views_admin.admin_audit_logs_api, name='api_admin_audit_logs'),
     path('admin/settings', views_admin.admin_settings_api, name='api_admin_settings'),
     path('analytics/summary', views_admin.admin_analytics_summary_api, name='api_analytics_summary'),
+
+    # Multi-Branch Management & Inventory
+    path('admin/branches', views_branches.admin_branches_list_api, name='api_admin_branches'),
+    path('admin/branches/transfers', views_branches.admin_branch_transfers_api, name='api_admin_branch_transfers'),
+    path('admin/branches/<str:branch_code>', views_branches.admin_branch_detail_api, name='api_admin_branch_detail'),
+    path('admin/branches/<str:branch_code>/inventory', views_branches.admin_branch_inventory_api, name='api_admin_branch_inventory'),
+    path('admin/branches/<str:branch_code>/inventory/<int:variant_id>/adjust', views_branches.admin_branch_inventory_adjust_api, name='api_admin_branch_inventory_adjust'),
+    path('admin/orders/<str:order_number>/assign-branch', views_branches.admin_order_override_branch_api, name='api_admin_order_override_branch'),
 ]

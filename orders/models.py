@@ -116,6 +116,13 @@ class Order(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='orders'
     )
+    fulfillment_branch = models.ForeignKey(
+        'branches.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='orders'
+    )
+    branch_override_reason = models.TextField(blank=True, default='')
+    branch_overridden_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='branch_overridden_orders'
+    )
     customer_name = models.CharField(max_length=150)
     customer_email = models.EmailField(blank=True, default='')
     customer_phone = models.CharField(max_length=32, db_index=True)
@@ -224,6 +231,9 @@ class StockReservation(models.Model):
     ]
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='stock_reservations')
+    branch = models.ForeignKey(
+        'branches.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='stock_reservations'
+    )
     variant = models.ForeignKey(ProductVariant, on_delete=models.CASCADE, related_name='stock_reservations')
     quantity = models.PositiveIntegerField()
     status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_ACTIVE, db_index=True)

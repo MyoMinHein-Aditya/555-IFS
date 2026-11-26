@@ -4,15 +4,17 @@ from decimal import Decimal
 from django.core.management.base import BaseCommand
 
 from accounts.rbac import seed_rbac
+from branches.services import seed_official_branches
 from core.models import StoreSettings, TaxConfiguration
 from shipping.models import DeliveryZone
 
 
 class Command(BaseCommand):
-    help = 'Seed RBAC roles, permissions, default StoreSettings, TaxConfiguration, and Myanmar delivery zones.'
+    help = 'Seed RBAC roles, permissions, official branches, StoreSettings, TaxConfiguration, and Myanmar delivery zones.'
 
     def handle(self, *args, **options):
         seed_rbac()
+        seed_official_branches()
         StoreSettings.get_solo()
         TaxConfiguration.objects.get_or_create(
             code='MM_CT_0',

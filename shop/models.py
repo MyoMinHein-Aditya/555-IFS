@@ -225,6 +225,7 @@ class InventoryMovement(models.Model):
     BUCKET_AVAILABLE = 'AVAILABLE'
     BUCKET_RESERVED = 'RESERVED'
     BUCKET_SOLD = 'SOLD'
+    BUCKET_DAMAGED = 'DAMAGED'
 
     REASON_INITIAL = 'INITIAL_STOCK'
     REASON_ADJUSTMENT = 'ADMIN_ADJUSTMENT'
@@ -234,7 +235,13 @@ class InventoryMovement(models.Model):
     REASON_RELEASED = 'ORDER_RELEASED'
     REASON_EXPIRED = 'RESERVATION_EXPIRED'
     REASON_RETURN_RESTOCK = 'RETURN_RESTOCK'
+    REASON_DAMAGED = 'DAMAGED_STOCK'
+    REASON_TRANSFER_OUT = 'STOCK_TRANSFER_OUT'
+    REASON_TRANSFER_IN = 'STOCK_TRANSFER_IN'
 
+    branch = models.ForeignKey(
+        'branches.Branch', on_delete=models.SET_NULL, null=True, blank=True, related_name='inventory_movements'
+    )
     variant = models.ForeignKey(ProductVariant, on_delete=models.CASCADE, related_name='inventory_movements')
     bucket = models.CharField(max_length=16, default=BUCKET_AVAILABLE)
     change_qty = models.IntegerField()

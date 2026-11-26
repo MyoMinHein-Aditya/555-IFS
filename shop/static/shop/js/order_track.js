@@ -73,7 +73,7 @@
                             ${cfg.kbzpay_qr_image_url ? `<img src="${esc(cfg.kbzpay_qr_image_url)}" alt="KBZPay QR" class="kbzpay-qr-img">` : ''}
                             <p><strong>KBZPay Account:</strong> ${esc(cfg.kbzpay_account_name)} (${esc(cfg.kbzpay_account_number)})</p>
                             <p>${esc(cfg.kbzpay_instructions)}</p>
-                            ${o.payment?.rejection_reason ? `<p style="color:#E74C3C;"><strong>Previous rejection:</strong> ${esc(o.payment.rejection_reason)}</p>` : ''}
+                            ${o.payment?.rejection_reason ? `<p class="text-brand-error"><strong>Previous rejection:</strong> ${esc(o.payment.rejection_reason)}</p>` : ''}
                             <form id="trk-kbzpay-form" class="store-form" style="margin-top:10px;">
                                 <div class="form-grid-2">
                                     <div class="field-group">

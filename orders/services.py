@@ -206,8 +206,15 @@ def validate_and_compute_coupon(
     return min(discount, eligible_subtotal, subtotal)
 
 
-def calculate_shipping_fee(subtotal_after_discount: Decimal, *, township: str = '', city: str = '', settings_obj: StoreSettings | None = None) -> tuple[Decimal, bool, str]:
-    """Calculate backend shipping fee & COD availability using StoreSettings & DeliveryZone."""
+def calculate_shipping_fee(
+    subtotal_after_discount: Decimal,
+    *,
+    township: str = '',
+    city: str = '',
+    settings_obj: StoreSettings | None = None,
+    strict_serviceability: bool = False,
+) -> tuple[Decimal, bool, str]:
+    """Calculate backend shipping fee & COD availability using configured DeliveryZone serviceability."""
     cfg = settings_obj or StoreSettings.get_solo()
     zone = None
     if township and city:
@@ -217,6 +224,11 @@ def calculate_shipping_fee(subtotal_after_discount: Decimal, *, township: str = 
 
     if zone and not zone.is_serviceable:
         raise BusinessRuleError(f'Delivery is currently unavailable in {zone.township}, {zone.city}.')
+
+    if strict_serviceability and DeliveryZone.objects.filter(is_serviceable=True).exists():
+        city_match = DeliveryZone.objects.filter(city__iexact=(city or '').strip(), is_serviceable=True).exists()
+        if not zone and not city_match:
+            raise BusinessRuleError('Delivery serviceability is not configured for the selected city/township.')
 
     base_fee = zone.base_fee if zone else cfg.default_shipping_fee
     cod_ok = zone.cod_available if zone else True
@@ -480,7 +492,15 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
     taxable_base = max(Decimal('0.00'), subtotal - discount_total)
     township = shipping_snap.get('township', '')
     city = shipping_snap.get('city', '')
-    shipping_fee, cod_zone_ok, _ = calculate_shipping_fee(taxable_base, township=township, city=city, settings_obj=cfg)
+    shipping_fee, cod_zone_ok, _ = calculate_shipping_fee(
+        taxable_base, township=township, city=city, settings_obj=cfg, strict_serviceability=True
+    )
+
+    from branches.services import commit_branch_stock, reserve_branch_stock, select_fulfillment_branch
+    fulfillment_branch = select_fulfillment_branch(
+        [(ci.variant, ci.quantity) for ci in cart_items],
+        city=city,
+    )
 
     # Enforce COD rules
     if payment_method == Order.METHOD_COD:
@@ -530,6 +550,7 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
         order_number=order_number,
         idempotency_key=idempotency_key or None,
         user=user if is_authed else None,
+        fulfillment_branch=fulfillment_branch,
         customer_name=customer_name,
         customer_email=customer_email,
         customer_phone=customer_phone,
@@ -550,13 +571,14 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
         confirmed_at=now if payment_method == Order.METHOD_COD else None,
     )
 
-    # Reserve stock atomically (locks Inventory rows in variant_id order to avoid deadlocks)
+    # Reserve stock atomically on the selected fulfillment branch (MDY priority -> YGN fallback)
     for ci, unit_price, item_disc, tax_rate, item_tax, line_raw in item_taxes:
-        reserve_stock_for_variant(ci.variant_id, ci.quantity, order_number=order.order_number, actor=user if is_authed else None)
+        reserve_branch_stock(fulfillment_branch, ci.variant_id, ci.quantity, order_number=order.order_number, actor=user if is_authed else None)
         if payment_method == Order.METHOD_COD:
-            commit_reserved_stock(ci.variant_id, ci.quantity, order_number=order.order_number, actor=user if is_authed else None)
+            commit_branch_stock(fulfillment_branch, ci.variant_id, ci.quantity, order_number=order.order_number, actor=user if is_authed else None)
             StockReservation.objects.create(
                 order=order,
+                branch=fulfillment_branch,
                 variant=ci.variant,
                 quantity=ci.quantity,
                 status=StockReservation.STATUS_COMMITTED,
@@ -565,6 +587,7 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
         else:
             StockReservation.objects.create(
                 order=order,
+                branch=fulfillment_branch,
                 variant=ci.variant,
                 quantity=ci.quantity,
                 status=StockReservation.STATUS_ACTIVE,
@@ -748,10 +771,14 @@ def transition_order_status(order: Order, new_status: str, *, actor=None, note: 
 
 
 def _release_or_restore_order_inventory(order: Order, *, reason: str, actor=None) -> None:
+    from branches.services import release_branch_stock, restore_branch_sold_stock
     now = timezone.now()
-    active_res = StockReservation.objects.select_for_update().filter(order=order, status=StockReservation.STATUS_ACTIVE)
+    active_res = StockReservation.objects.select_for_update().select_related('branch').filter(order=order, status=StockReservation.STATUS_ACTIVE)
     for res in active_res:
-        release_reserved_stock(res.variant_id, res.quantity, order_number=order.order_number, reason=reason, actor=actor)
+        if res.branch:
+            release_branch_stock(res.branch, res.variant_id, res.quantity, order_number=order.order_number, reason=reason, actor=actor)
+        else:
+            release_reserved_stock(res.variant_id, res.quantity, order_number=order.order_number, reason=reason, actor=actor)
         res.status = StockReservation.STATUS_EXPIRED if reason == InventoryMovement.REASON_EXPIRED else StockReservation.STATUS_RELEASED
         res.released_at = now
         res.save(update_fields=['status', 'released_at'])
@@ -759,7 +786,10 @@ def _release_or_restore_order_inventory(order: Order, *, reason: str, actor=None
     if order.stock_deducted:
         for item in order.items.all():
             if item.variant_id:
-                restore_sold_stock(item.variant_id, item.quantity, reference_id=order.order_number, actor=actor, notes=reason)
+                if order.fulfillment_branch:
+                    restore_branch_sold_stock(order.fulfillment_branch, item.variant_id, item.quantity, reference_id=order.order_number, actor=actor, notes=reason)
+                else:
+                    restore_sold_stock(item.variant_id, item.quantity, reference_id=order.order_number, actor=actor, notes=reason)
         order.stock_deducted = False
         order.save(update_fields=['stock_deducted'])
 
@@ -767,6 +797,7 @@ def _release_or_restore_order_inventory(order: Order, *, reason: str, actor=None
 @transaction.atomic
 def expire_pending_reservations(*, now=None) -> int:
     """Release expired unpaid stock reservations and cancel timed-out unpaid orders."""
+    from branches.services import release_branch_stock
     now = now or timezone.now()
     expired_orders = Order.objects.select_for_update().filter(
         order_status=Order.STATUS_PENDING_PAYMENT,
@@ -776,11 +807,16 @@ def expire_pending_reservations(*, now=None) -> int:
     )
     count = 0
     for order in expired_orders:
-        active_res = StockReservation.objects.select_for_update().filter(order=order, status=StockReservation.STATUS_ACTIVE)
+        active_res = StockReservation.objects.select_for_update().select_related('branch').filter(order=order, status=StockReservation.STATUS_ACTIVE)
         for res in active_res:
-            release_reserved_stock(
-                res.variant_id, res.quantity, order_number=order.order_number, reason=InventoryMovement.REASON_EXPIRED
-            )
+            if res.branch:
+                release_branch_stock(
+                    res.branch, res.variant_id, res.quantity, order_number=order.order_number, reason=InventoryMovement.REASON_EXPIRED
+                )
+            else:
+                release_reserved_stock(
+                    res.variant_id, res.quantity, order_number=order.order_number, reason=InventoryMovement.REASON_EXPIRED
+                )
             res.status = StockReservation.STATUS_EXPIRED
             res.released_at = now
             res.save(update_fields=['status', 'released_at'])
@@ -888,6 +924,12 @@ def serialize_order(order: Order, *, include_internal: bool = False) -> dict:
     if include_internal:
         data['internal_notes'] = order.internal_notes
         data['stock_deducted'] = order.stock_deducted
+        data['fulfillment_branch'] = (
+            {'id': order.fulfillment_branch.id, 'code': order.fulfillment_branch.code, 'name': order.fulfillment_branch.name}
+            if order.fulfillment_branch
+            else None
+        )
+        data['branch_override_reason'] = order.branch_override_reason
         data['notification_logs'] = [
             {
                 'channel': n.channel,
@@ -900,6 +942,74 @@ def serialize_order(order: Order, *, include_internal: bool = False) -> dict:
             for n in order.notification_logs.all()[:10]
         ]
     return data
+
+
+@transaction.atomic
+def override_order_branch(order: Order, *, target_branch_code: str, reason: str, actor, request=None) -> Order:
+    """Allow authorized managers to manually override fulfillment branch and record audit log."""
+    from branches.models import Branch
+    from branches.services import (
+        commit_branch_stock,
+        release_branch_stock,
+        reserve_branch_stock,
+        restore_branch_sold_stock,
+    )
+
+    if not (reason or '').strip():
+        raise ValidationError('Override reason is required.')
+
+    order = Order.objects.select_for_update().select_related('fulfillment_branch').get(pk=order.pk)
+    if order.order_status in (Order.STATUS_SHIPPED, Order.STATUS_OUT_FOR_DELIVERY, Order.STATUS_DELIVERED, Order.STATUS_CANCELLED):
+        raise BusinessRuleError(f'Cannot override branch once order is {order.order_status}.')
+
+    target = Branch.objects.filter(code=target_branch_code.strip().upper(), operational_status=Branch.STATUS_ACTIVE).first()
+    if not target:
+        raise NotFoundError('Active target branch not found.')
+
+    prev_branch = order.fulfillment_branch
+    if prev_branch and prev_branch.id == target.id:
+        return order
+
+    # Move reservations or sold stock cleanly from previous branch to target branch
+    if order.stock_deducted:
+        for item in order.items.all():
+            if item.variant_id:
+                reserve_branch_stock(target, item.variant_id, item.quantity, order_number=order.order_number, actor=actor)
+                commit_branch_stock(target, item.variant_id, item.quantity, order_number=order.order_number, actor=actor)
+                if prev_branch:
+                    restore_branch_sold_stock(prev_branch, item.variant_id, item.quantity, reference_id=order.order_number, actor=actor, notes=f'Branch override to {target.code}')
+    else:
+        active_res = StockReservation.objects.select_for_update().filter(order=order, status=StockReservation.STATUS_ACTIVE)
+        for res in active_res:
+            reserve_branch_stock(target, res.variant_id, res.quantity, order_number=order.order_number, actor=actor)
+            if res.branch:
+                release_branch_stock(res.branch, res.variant_id, res.quantity, order_number=order.order_number, actor=actor)
+            res.branch = target
+            res.save(update_fields=['branch'])
+
+    order.fulfillment_branch = target
+    order.branch_override_reason = reason.strip()
+    order.branch_overridden_by = actor
+    order.save(update_fields=['fulfillment_branch', 'branch_override_reason', 'branch_overridden_by', 'updated_at'])
+
+    OrderStatusHistory.objects.create(
+        order=order,
+        from_status=order.order_status,
+        to_status=order.order_status,
+        changed_by=actor,
+        note=f'Fulfillment branch overridden: {prev_branch.code if prev_branch else "NONE"} -> {target.code}. Reason: {reason}',
+    )
+    record_audit_log(
+        action='ORDER_BRANCH_OVERRIDDEN',
+        entity_type='Order',
+        entity_id=order.order_number,
+        actor=actor,
+        previous_state={'branch': prev_branch.code if prev_branch else None},
+        new_state={'branch': target.code},
+        notes=reason,
+        request=request,
+    )
+    return order
 
 
 def build_invoice_data(order: Order) -> dict:
