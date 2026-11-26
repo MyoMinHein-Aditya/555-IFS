@@ -70,7 +70,7 @@ def format_viber_new_order_message(order, store_settings: StoreSettings) -> str:
         f'Payment: {order.get_payment_method_display()} ({order.payment_status})',
         f'Status: {order.get_order_status_display()}',
         '',
-        f'Open this order in the Admin Dashboard: {settings.STORE_BASE_URL.rstrip("/")}/manager/?order={order.order_number}',
+        f'Open this order in the Admin Dashboard: {settings.STORE_BASE_URL.rstrip("/")}/admin-panel/?order={order.order_number}',
     ])
     return '\n'.join(lines)
 

@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manager Operations Dashboard | {{ store_settings.store_name }}</title>
+    <title>Admin Panel | {{ store_settings.store_name }}</title>
     <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
     <style>
         :root {
@@ -320,6 +320,67 @@
             font-weight: 700;
             margin-left: 4px;
         }
+
+        .receipt-thumb {
+            width: 54px;
+            height: 54px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--accent-gold);
+            cursor: pointer;
+            background: var(--warm-ivory);
+        }
+
+        .receipt-preview-large {
+            max-width: 100%;
+            max-height: 360px;
+            object-fit: contain;
+            border: 1px solid var(--accent-gold);
+            border-radius: 10px;
+            background: #FFFFFF;
+            display: block;
+            margin: 8px auto;
+        }
+
+        .order-stepper {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 10px 0 14px;
+        }
+
+        .step-chip {
+            padding: 4px 10px;
+            border-radius: 14px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            background: var(--warm-ivory);
+            color: var(--dark-wine);
+            border: 1px solid var(--border-color);
+            opacity: 0.7;
+        }
+
+        .step-chip.is-done {
+            background: rgba(184, 154, 99, 0.22);
+            border-color: var(--accent-gold);
+            opacity: 1;
+        }
+
+        .step-chip.is-current {
+            background: var(--deep-burgundy);
+            color: var(--warm-ivory);
+            border-color: var(--deep-burgundy);
+            opacity: 1;
+        }
+
+        .prod-thumb {
+            width: 48px;
+            height: 48px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--accent-gold);
+            background: var(--warm-ivory);
+        }
     </style>
 </head>
 <body class="manager-page" data-initial-order="{{ initial_order }}">
@@ -327,25 +388,38 @@
         <a href="{% url 'shop:product_list' %}" class="logo-container">
             <span class="logo-emoji">✨</span>
             <div class="logo-text">
-                <span class="brand-name">555 Manager</span>
-                <span class="brand-tagline">Operations &amp; Verification</span>
+                <span class="brand-name">555 Admin Panel</span>
+                <span class="brand-tagline">Store Control &amp; Verification</span>
             </div>
         </a>
         <div class="nav-actions">
             <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Storefront</a>
             <a href="{% url 'shop:locations' %}" class="nav-link-pill">📍 Locations</a>
-            <a href="/admin/" class="nav-link-pill">🔧 Django Admin</a>
+            {% if is_admin %}
+                <button type="button" id="admin-logout-btn" class="nav-link-pill">Sign Out</button>
+            {% endif %}
         </div>
     </header>
 
     <main class="manager-container">
-        {% if not is_manager %}
+        {% if access_denied %}
+            <div class="subpage-card" style="max-width: 520px; margin: 36px auto; text-align: center;">
+                <h1 style="color: var(--deep-burgundy);">403 — Admin Access Only</h1>
+                <p class="muted-text" style="margin: 12px 0 18px;">
+                    This Admin Panel is restricted exclusively to authorized 555 Indian Fashion Store administrators.
+                </p>
+                <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                    <a href="{% url 'shop:product_list' %}" class="btn btn-outline" style="flex:0 0 auto;">Return to Storefront</a>
+                    <button type="button" id="admin-switch-acct-btn" class="btn btn-primary" style="flex:0 0 auto;">Sign Out &amp; Switch Account</button>
+                </div>
+            </div>
+        {% elif not is_admin %}
             <div class="subpage-card" style="max-width: 480px; margin: 30px auto;">
-                <h1>Manager Sign In</h1>
-                <p class="muted-text">Sign in with an authorized manager or staff account to verify KBZPay payments, pack orders, and manage delivery dispatch.</p>
+                <h1>Admin Panel Sign In</h1>
+                <p class="muted-text">Sign in with an administrator account to upload/delete items, inspect receipts, approve payments, dispatch deliveries, and track orders.</p>
                 <form id="mgr-login-form" class="store-form" style="margin-top: 15px;">
                     <div class="field-group">
-                        <label for="mgr-email" class="field-label">Username or Email</label>
+                        <label for="mgr-email" class="field-label">Admin Username or Email</label>
                         <input id="mgr-email" name="email" type="text" class="store-input" autocomplete="username" required>
                     </div>
                     <div class="field-group">
@@ -353,7 +427,7 @@
                         <input id="mgr-pass" name="password" type="password" class="store-input" autocomplete="current-password" required>
                     </div>
                     <div id="mgr-login-error" class="form-error-banner" role="alert" hidden></div>
-                    <button type="submit" class="btn btn-primary">Sign In to Dashboard</button>
+                    <button type="submit" class="btn btn-primary">Sign In to Admin Panel</button>
                 </form>
             </div>
         {% else %}
@@ -361,12 +435,15 @@
             <section id="mgr-kpi-grid" class="kpi-grid" aria-label="Store metrics"></section>
 
             <!-- Top-Level Module Switcher -->
-            <nav class="tab-strip" aria-label="Manager sections">
-                <button type="button" class="tab-btn active" data-section="orders">📦 Orders &amp; Payments</button>
+            <nav class="tab-strip" aria-label="Admin sections">
+                <button type="button" class="tab-btn active" data-section="orders">📦 Orders &amp; Tracking</button>
+                <button type="button" class="tab-btn" data-section="receipts">💳 Receipts &amp; Payments</button>
+                <button type="button" class="tab-btn" data-section="deliveries">🚚 Deliveries</button>
+                <button type="button" class="tab-btn" data-section="catalog">🛍️ Upload &amp; Delete Items</button>
                 <button type="button" class="tab-btn" data-section="branches">🏢 Branches</button>
-                <button type="button" class="tab-btn" data-section="inventory">📊 Catalog &amp; Inventory</button>
+                <button type="button" class="tab-btn" data-section="inventory">📊 Stock Control</button>
                 <button type="button" class="tab-btn" data-section="returns">↩️ Returns &amp; Refunds</button>
-                <button type="button" class="tab-btn" data-section="settings">💳 KBZPay &amp; Settings</button>
+                <button type="button" class="tab-btn" data-section="settings">⚙️ KBZPay &amp; Settings</button>
                 <button type="button" class="tab-btn" data-section="logs">🔔 Viber &amp; Audit Logs</button>
             </nav>
 
@@ -412,6 +489,156 @@
                         </thead>
                         <tbody id="mgr-orders-tbody"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- RECEIPTS & PAYMENTS SECTION -->
+            <section id="sec-receipts" class="mgr-section" hidden>
+                <div class="subpage-card">
+                    <div class="branch-toolbar">
+                        <div>
+                            <h2>Every Customer Payment &amp; Receipt</h2>
+                            <p class="muted-text">Inspect uploaded KBZPay payment screenshots, confirm actual receipt, and approve or reject payments.</p>
+                        </div>
+                        <button type="button" id="mgr-refresh-receipts-btn" class="btn btn-outline" style="flex:0 0 auto;">Refresh Receipts</button>
+                    </div>
+                    <div class="order-tabs-scroll" id="mgr-receipt-tabs">
+                        <button type="button" class="order-filter-pill active" data-pay-status="">All Receipts</button>
+                        <button type="button" class="order-filter-pill" data-pay-status="PAYMENT_SUBMITTED">Submitted (Needs Review)</button>
+                        <button type="button" class="order-filter-pill" data-pay-status="UNPAID">Unpaid</button>
+                        <button type="button" class="order-filter-pill" data-pay-status="PAID">Approved (PAID)</button>
+                        <button type="button" class="order-filter-pill" data-pay-status="REJECTED">Rejected</button>
+                    </div>
+                    <div id="mgr-receipts-status" class="form-status-banner" aria-live="polite" hidden style="margin-bottom:12px;"></div>
+                    <div tabindex="0" role="region" aria-label="Customer payment receipts" class="table-wrapper">
+                        <table class="mgr-table" id="mgr-receipts-table">
+                            <thead>
+                                <tr>
+                                    <th>Order #</th>
+                                    <th>Method &amp; Status</th>
+                                    <th>Expected / Submitted</th>
+                                    <th>Customer Ref / Txn Ref</th>
+                                    <th>Receipt Screenshot</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mgr-receipts-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DELIVERIES & ORDER TRACKING SECTION -->
+            <section id="sec-deliveries" class="mgr-section" hidden>
+                <div class="subpage-card">
+                    <div class="branch-toolbar">
+                        <div>
+                            <h2>Deliveries &amp; Order Tracking Until Delivered</h2>
+                            <p class="muted-text">Dispatch packed orders and update live tracking steps through Out for Delivery and Delivered.</p>
+                        </div>
+                        <button type="button" id="mgr-refresh-deliveries-btn" class="btn btn-outline" style="flex:0 0 auto;">Refresh Deliveries</button>
+                    </div>
+                    <div tabindex="0" role="region" aria-label="Deliveries table" class="table-wrapper">
+                        <table class="mgr-table" id="mgr-deliveries-table">
+                            <thead>
+                                <tr>
+                                    <th>Order #</th>
+                                    <th>Customer &amp; Address</th>
+                                    <th>Branch</th>
+                                    <th>Tracking ID</th>
+                                    <th>Order Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mgr-deliveries-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CATALOG & ITEMS (UPLOAD & DELETE) SECTION -->
+            <section id="sec-catalog" class="mgr-section" hidden>
+                <div class="branch-section-stack">
+                    <div class="subpage-card">
+                        <div class="branch-toolbar">
+                            <h2>Upload New Product Item</h2>
+                        </div>
+                        <form id="mgr-create-product-form" class="store-form" enctype="multipart/form-data">
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label for="new-prod-name" class="field-label">Product Name *</label>
+                                    <input id="new-prod-name" name="name" type="text" class="store-input" placeholder="e.g. Banarasi Silk Saree (Maroon)" required>
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-cat" class="field-label">Category *</label>
+                                    <select id="new-prod-cat" name="category_id" class="store-input" required></select>
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-price" class="field-label">Selling Price (MMK) *</label>
+                                    <input id="new-prod-price" name="price" type="number" min="0" step="100" class="store-input" required>
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-mrp" class="field-label">MRP / Original Price (Optional)</label>
+                                    <input id="new-prod-mrp" name="mrp" type="number" min="0" step="100" class="store-input">
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-size" class="field-label">Default Size</label>
+                                    <input id="new-prod-size" name="default_size" type="text" class="store-input" value="Free Size">
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-color" class="field-label">Default Color</label>
+                                    <input id="new-prod-color" name="default_color" type="text" class="store-input" value="Standard">
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-stock" class="field-label">Initial Stock (MDY Primary Branch)</label>
+                                    <input id="new-prod-stock" name="initial_stock" type="number" min="0" class="store-input" value="5" required>
+                                </div>
+                                <div class="field-group">
+                                    <label for="new-prod-status" class="field-label">Status</label>
+                                    <select id="new-prod-status" name="status" class="store-input">
+                                        <option value="ACTIVE">ACTIVE (Visible in Storefront)</option>
+                                        <option value="DRAFT">DRAFT (Hidden)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="field-group">
+                                <label for="new-prod-image" class="field-label">Product Photo (JPG / PNG / WEBP &le; 5MB) *</label>
+                                <input id="new-prod-image" name="image" type="file" accept=".jpg,.jpeg,.png,.webp" class="store-input" required>
+                            </div>
+                            <div class="field-group">
+                                <label for="new-prod-desc" class="field-label">Product Description</label>
+                                <textarea id="new-prod-desc" name="description" class="store-input" rows="2" placeholder="Fabric, embroidery, occasion, sizing details..."></textarea>
+                            </div>
+                            <div id="mgr-create-product-status" class="form-status-banner" aria-live="polite" hidden></div>
+                            <div>
+                                <button type="submit" class="btn btn-primary">Upload &amp; Publish Item</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="subpage-card">
+                        <div class="branch-toolbar">
+                            <h2>Manage Existing Items (Upload Photos, Variants &amp; Delete)</h2>
+                            <button type="button" id="mgr-refresh-catalog-btn" class="btn btn-outline" style="flex:0 0 auto;">Refresh Catalog</button>
+                        </div>
+                        <div id="mgr-catalog-status" class="form-status-banner" aria-live="polite" hidden style="margin-bottom:12px;"></div>
+                        <div tabindex="0" role="region" aria-label="Catalog products table" class="table-wrapper">
+                            <table class="mgr-table" id="mgr-products-table">
+                                <thead>
+                                    <tr>
+                                        <th>Photo</th>
+                                        <th>SKU / Name</th>
+                                        <th>Category</th>
+                                        <th>Price</th>
+                                        <th>Stock</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="mgr-products-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </section>
 
@@ -674,6 +901,14 @@
         <div class="modal-content checkout-content">
             <button type="button" id="mgr-od-close" class="modal-close-btn" aria-label="Close order details">&times;</button>
             <div id="mgr-od-body" class="checkout-pane"></div>
+        </div>
+    </dialog>
+
+    <!-- Receipt Inspection <dialog> -->
+    <dialog id="mgr-receipt-dialog" class="store-dialog checkout-dialog" closedby="any" aria-labelledby="mgr-rcpt-title">
+        <div class="modal-content checkout-content">
+            <button type="button" id="mgr-rcpt-close" class="modal-close-btn" aria-label="Close receipt preview">&times;</button>
+            <div id="mgr-rcpt-body" class="checkout-pane"></div>
         </div>
     </dialog>
 

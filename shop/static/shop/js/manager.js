@@ -34,6 +34,15 @@
     }
 
     document.addEventListener('DOMContentLoaded', () => {
+        document.getElementById('admin-logout-btn')?.addEventListener('click', async () => {
+            await api('/api/v1/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+            window.location.reload();
+        });
+        document.getElementById('admin-switch-acct-btn')?.addEventListener('click', async () => {
+            await api('/api/v1/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+            window.location.reload();
+        });
+
         const loginForm = document.getElementById('mgr-login-form');
         if (loginForm) {
             loginForm.addEventListener('submit', async (e) => {
@@ -41,10 +50,17 @@
                 const err = document.getElementById('mgr-login-error');
                 err.hidden = true;
                 try {
-                    await api('/api/v1/auth/login', {
+                    const res = await api('/api/v1/auth/login', {
                         method: 'POST',
                         body: JSON.stringify(Object.fromEntries(new FormData(loginForm))),
                     });
+                    const u = res.data?.user || {};
+                    const roles = Array.isArray(u.roles) ? u.roles : [];
+                    const isAdmin = Boolean(u.is_superuser || roles.includes('super_admin') || roles.includes('store_admin'));
+                    if (!isAdmin) {
+                        await api('/api/v1/auth/logout', { method: 'POST', body: '{}' }).catch(() => {});
+                        throw new Error('Access denied: Only authorized store administrators can access the Admin Panel.');
+                    }
                     window.location.reload();
                 } catch (ex) {
                     err.textContent = ex.message;
@@ -54,10 +70,15 @@
             return;
         }
 
+        if (!document.getElementById('mgr-orders-tbody')) return;
+
         const orderDialog = document.getElementById('mgr-order-dialog');
         document.getElementById('mgr-od-close')?.addEventListener('click', () => orderDialog?.close());
+        const receiptDialog = document.getElementById('mgr-receipt-dialog');
+        document.getElementById('mgr-rcpt-close')?.addEventListener('click', () => receiptDialog?.close());
 
         let activeOrderTab = 'all';
+        let activeReceiptStatus = '';
         let cachedBranches = [];
         let biLowStockOnly = false;
 
@@ -142,9 +163,20 @@
             const fb = o.fulfillment_branch;
             const canOverrideBranch = !['SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED', 'REFUNDED'].includes(o.order_status);
             const branchOpts = getBranchOptionsList();
+            const lifecycle = ['PENDING_PAYMENT', 'PAYMENT_VERIFICATION', 'CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED'];
+            const currentIdx = lifecycle.indexOf(o.order_status);
+            const stepperHtml = `
+                <div class="order-stepper" aria-label="Order progress">
+                    ${lifecycle.map((st, idx) => {
+                        const cls = st === o.order_status ? 'is-current' : (currentIdx > idx ? 'is-done' : '');
+                        return `<span class="step-chip ${cls}">${esc(st.replace(/_/g, ' '))}</span>`;
+                    }).join('')}
+                </div>
+            `;
 
             body.innerHTML = `
                 <h1 id="mgr-od-title" class="checkout-heading">Order #${esc(o.order_number)}</h1>
+                ${stepperHtml}
                 <p><strong>Customer:</strong> ${esc(o.customer_name)} — <a href="tel:${esc(o.customer_phone)}">${esc(o.customer_phone)}</a></p>
                 <p><strong>Address:</strong> ${esc(addr.address_line1 || '')}, ${esc(addr.township || '')}, ${esc(addr.city || '')}</p>
                 <p><strong>Status:</strong> <span class="status-pill">${esc(o.order_status)}</span> | <strong>Payment:</strong> ${esc(o.payment_method)} (<span class="status-pill">${esc(o.payment_status)}</span>)</p>
@@ -185,9 +217,14 @@
 
                 ${pay && o.payment_method === 'KBZPAY' && pay.status !== 'PAID' && o.order_status !== 'CANCELLED' ? `
                     <div class="kbzpay-box" style="margin:12px 0;">
-                        <h3>KBZPay Payment Verification</h3>
-                        <p>Expected: <strong>${fmt(pay.expected_amount)} MMK</strong> | Customer Ref: <strong>${esc(pay.customer_reference || 'None')}</strong></p>
-                        ${pay.proof_image_url ? `<p><a href="/api/v1/admin/payments/${pay.id}/proof" target="_blank">View Customer Payment Proof</a></p>` : '<p>No screenshot uploaded.</p>'}
+                        <h3>KBZPay Receipt Inspection &amp; Payment Approval</h3>
+                        <p>Expected: <strong>${fmt(pay.expected_amount)} MMK</strong> | Submitted: <strong>${pay.submitted_amount ? fmt(pay.submitted_amount) + ' MMK' : '—'}</strong> | Customer Ref: <strong>${esc(pay.customer_reference || 'None')}</strong></p>
+                        ${pay.proof_image_url ? `
+                            <div style="margin:10px 0;">
+                                <img src="/api/v1/admin/payments/${pay.id}/proof" alt="KBZPay Receipt" class="receipt-preview-large">
+                                <p style="text-align:center;"><a href="/api/v1/admin/payments/${pay.id}/proof" target="_blank" rel="noopener">Open Full Receipt in New Tab</a></p>
+                            </div>
+                        ` : '<p class="muted-text">No receipt screenshot uploaded yet.</p>'}
                         <form id="mgr-verify-pay-form" class="store-form" style="margin-top:10px;">
                             <div class="form-grid-2">
                                 <div class="field-group">
@@ -236,15 +273,47 @@
 
                 ${ship ? `
                     <div class="kbzpay-box" style="margin:12px 0;">
-                        <h3>Delivery (${esc(ship.provider)})</h3>
-                        <p>Tracking ID: <strong>${esc(ship.tracking_id)}</strong> | Status: <strong>${esc(ship.status)}</strong></p>
-                        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-                            <button type="button" class="btn btn-outline js-ship-upd" data-status="OUT_FOR_DELIVERY">Out for Delivery</button>
-                            <button type="button" class="btn btn-primary js-ship-upd" data-status="DELIVERED">Mark Delivered</button>
-                            <button type="button" class="btn btn-outline js-ship-upd" data-status="DELIVERY_FAILED">Delivery Failed</button>
-                        </div>
+                        <h3>Delivery Tracking (${esc(ship.provider)})</h3>
+                        <p>Tracking ID: <strong>${esc(ship.tracking_id)}</strong> | Current Status: <span class="status-pill">${esc(ship.status)}</span></p>
+                        ${o.order_status !== 'DELIVERED' ? `
+                            <form id="mgr-track-step-form" class="store-form" style="margin-top:10px;">
+                                <div class="form-grid-2">
+                                    <div class="field-group">
+                                        <label for="mts-status" class="field-label">Select Tracking Step *</label>
+                                        <select id="mts-status" name="status" class="store-input">
+                                            <option value="PICKED_UP">Picked Up (Shipped)</option>
+                                            <option value="IN_TRANSIT">In Transit</option>
+                                            <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
+                                            <option value="DELIVERED" selected>Delivered</option>
+                                            <option value="DELIVERY_FAILED">Delivery Failed</option>
+                                        </select>
+                                    </div>
+                                    <div class="field-group">
+                                        <label for="mts-loc" class="field-label">Current Location</label>
+                                        <input id="mts-loc" name="location" type="text" class="store-input" placeholder="e.g. Yangon Hub / Customer Address">
+                                    </div>
+                                </div>
+                                <div class="field-group">
+                                    <label for="mts-desc" class="field-label">Tracking Note</label>
+                                    <input id="mts-desc" name="description" type="text" class="store-input" placeholder="e.g. Handed over to customer">
+                                </div>
+                                <button type="submit" class="btn btn-primary">Update Delivery Tracking</button>
+                            </form>
+                        ` : '<p style="margin-top:6px;"><strong>✅ Order has been delivered.</strong></p>'}
+                        ${(ship.events && ship.events.length) ? `
+                            <ul style="margin:10px 0 0 18px;font-size:0.85rem;">
+                                ${ship.events.map((ev) => `<li><strong>${esc(ev.status)}</strong> — ${esc(ev.description)} ${ev.location ? `(${esc(ev.location)})` : ''} <small>${new Date(ev.event_time).toLocaleString()}</small></li>`).join('')}
+                            </ul>
+                        ` : ''}
                     </div>
                 ` : ''}
+
+                <div class="kbzpay-box" style="margin:12px 0;">
+                    <strong>Order Status Timeline</strong>
+                    <ul style="margin:6px 0 0 18px;font-size:0.84rem;">
+                        ${(o.status_history || []).map((h) => `<li><strong>${esc(h.to_status)}</strong> — ${esc(h.note || '')} <small>(${new Date(h.created_at).toLocaleString()})</small></li>`).join('')}
+                    </ul>
+                </div>
 
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
                     <button type="button" id="mgr-resend-viber-btn" class="btn btn-accent">Resend Viber Alert</button>
@@ -318,16 +387,17 @@
                 } catch (ex) { alert(ex.message); }
             });
 
-            body.querySelectorAll('.js-ship-upd').forEach((btn) => btn.addEventListener('click', async () => {
+            document.getElementById('mgr-track-step-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
                 try {
                     await api(`/api/v1/admin/shipping/shipments/${ship.id}/tracking`, {
                         method: 'POST',
-                        body: JSON.stringify({ status: btn.dataset.status }),
+                        body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
                     });
                     await refreshAll();
                     await openOrderModal(o.order_number);
                 } catch (ex) { alert(ex.message); }
-            }));
+            });
 
             document.getElementById('mgr-resend-viber-btn')?.addEventListener('click', async () => {
                 const r = await api(`/api/v1/admin/notifications/orders/${encodeURIComponent(o.order_number)}/resend-viber`, { method: 'POST', body: '{}' });
@@ -348,6 +418,260 @@
             });
 
             if (!orderDialog.open) orderDialog.showModal();
+        }
+
+        // --- Receipts & Payments Tab ---
+        async function loadReceipts() {
+            const tbody = document.getElementById('mgr-receipts-tbody');
+            const stBanner = document.getElementById('mgr-receipts-status');
+            if (!tbody) return;
+            const params = new URLSearchParams({ per_page: '50' });
+            if (activeReceiptStatus) params.set('status', activeReceiptStatus);
+            const res = await api(`/api/v1/admin/payments?${params.toString()}`);
+            const list = res.data.payments || [];
+            if (!list.length) {
+                tbody.innerHTML = '<tr><td colspan="6">No payment receipts found in this filter.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = list.map((p) => `
+                <tr>
+                    <th>#${esc(p.order_number)}</th>
+                    <td>${esc(p.method)}<br><span class="status-pill">${esc(p.status)}</span></td>
+                    <td>Exp: <strong>${fmt(p.expected_amount)} MMK</strong><br>Sub: ${p.submitted_amount ? fmt(p.submitted_amount) + ' MMK' : '—'}<br>Ver: ${fmt(p.verified_amount)} MMK</td>
+                    <td>Cust: ${esc(p.customer_reference || '—')}<br>Txn: ${esc(p.transaction_reference || '—')}</td>
+                    <td>
+                        ${p.proof_image_url
+                            ? `<img src="/api/v1/admin/payments/${p.id}/proof" alt="Receipt" class="receipt-thumb js-inspect-rcpt" data-pay-id="${p.id}">`
+                            : '<span class="muted-text">No image</span>'}
+                    </td>
+                    <td>
+                        <div class="branch-actions-cell">
+                            <button type="button" class="btn btn-primary js-inspect-rcpt" data-pay-id="${p.id}">Check Receipt</button>
+                            <button type="button" class="btn btn-outline js-rcpt-open-ord" data-order="${esc(p.order_number)}">Track Order</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            tbody.querySelectorAll('.js-inspect-rcpt').forEach((el) => {
+                el.addEventListener('click', () => {
+                    const p = list.find((item) => String(item.id) === String(el.dataset.payId));
+                    if (p) openReceiptModal(p, stBanner);
+                });
+            });
+            tbody.querySelectorAll('.js-rcpt-open-ord').forEach((btn) => {
+                btn.addEventListener('click', () => openOrderModal(btn.dataset.order));
+            });
+        }
+
+        function openReceiptModal(p, stBanner) {
+            const body = document.getElementById('mgr-rcpt-body');
+            if (!body || !receiptDialog) return;
+            body.innerHTML = `
+                <h1 id="mgr-rcpt-title" class="checkout-heading">Receipt Check — Order #${esc(p.order_number)}</h1>
+                <p><strong>Method:</strong> ${esc(p.method)} | <strong>Status:</strong> <span class="status-pill">${esc(p.status)}</span></p>
+                <p><strong>Expected:</strong> ${fmt(p.expected_amount)} MMK | <strong>Submitted:</strong> ${p.submitted_amount ? fmt(p.submitted_amount) + ' MMK' : '—'} | <strong>Customer Ref:</strong> ${esc(p.customer_reference || 'None')}</p>
+                ${p.rejection_reason ? `<p class="text-brand-error"><strong>Previous Rejection:</strong> ${esc(p.rejection_reason)}</p>` : ''}
+                ${p.proof_image_url
+                    ? `<img src="/api/v1/admin/payments/${p.id}/proof" alt="Customer Payment Receipt" class="receipt-preview-large"><p style="text-align:center;"><a href="/api/v1/admin/payments/${p.id}/proof" target="_blank" rel="noopener">Open Full Size Image</a></p>`
+                    : '<div class="kbzpay-box" style="margin:10px 0;">No receipt screenshot uploaded for this payment.</div>'}
+                ${p.status !== 'PAID' && p.status !== 'CANCELLED' ? `
+                    <form id="rcpt-verify-form" class="store-form" style="margin-top:12px;">
+                        <div class="form-grid-2">
+                            <div class="field-group">
+                                <label for="rv-amt" class="field-label">Verified Received Amount (MMK) *</label>
+                                <input id="rv-amt" name="received_amount" type="text" inputmode="numeric" class="store-input" value="${Math.round(Number(p.expected_amount))}" required>
+                            </div>
+                            <div class="field-group">
+                                <label for="rv-ref" class="field-label">KBZPay / Bank Transaction Ref *</label>
+                                <input id="rv-ref" name="transaction_reference" type="text" class="store-input" value="${esc(p.customer_reference || '')}" required>
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label for="rv-notes" class="field-label">Admin Notes</label>
+                            <input id="rv-notes" name="notes" type="text" class="store-input">
+                        </div>
+                        <div id="rcpt-modal-status" class="form-status-banner" hidden></div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button type="submit" class="btn btn-primary">Approve Payment (Mark PAID)</button>
+                            <button type="button" id="rcpt-reject-btn" class="btn btn-outline btn-danger-brand">Reject Receipt</button>
+                        </div>
+                    </form>
+                ` : `<p style="margin-top:10px;"><strong>Verified By:</strong> ${esc(p.verified_by || '—')} | <strong>Txn Ref:</strong> ${esc(p.transaction_reference || '—')}</p>`}
+            `;
+
+            document.getElementById('rcpt-verify-form')?.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const ms = document.getElementById('rcpt-modal-status');
+                try {
+                    await api(`/api/v1/admin/payments/${p.id}/verify`, {
+                        method: 'POST',
+                        body: JSON.stringify(Object.fromEntries(new FormData(e.target))),
+                    });
+                    receiptDialog.close();
+                    showBanner(stBanner, `Payment for Order #${p.order_number} approved and marked PAID.`);
+                    await Promise.all([loadReceipts(), refreshAll()]);
+                } catch (ex) {
+                    showBanner(ms, ex.message, true);
+                }
+            });
+
+            document.getElementById('rcpt-reject-btn')?.addEventListener('click', async () => {
+                const reason = prompt('Reason for rejecting receipt:');
+                if (!reason) return;
+                const ms = document.getElementById('rcpt-modal-status');
+                try {
+                    await api(`/api/v1/admin/payments/${p.id}/reject`, {
+                        method: 'POST',
+                        body: JSON.stringify({ reason }),
+                    });
+                    receiptDialog.close();
+                    showBanner(stBanner, `Receipt for Order #${p.order_number} rejected.`);
+                    await Promise.all([loadReceipts(), refreshAll()]);
+                } catch (ex) {
+                    showBanner(ms, ex.message, true);
+                }
+            });
+
+            receiptDialog.showModal();
+        }
+
+        // --- Deliveries & Tracking Tab ---
+        async function loadDeliveries() {
+            const tbody = document.getElementById('mgr-deliveries-tbody');
+            if (!tbody) return;
+            const res = await api('/api/v1/admin/orders?per_page=100');
+            const orders = (res.data.orders || []).filter((o) =>
+                ['CONFIRMED', 'PROCESSING', 'PACKED', 'SHIPPED', 'OUT_FOR_DELIVERY', 'DELIVERED', 'DELIVERY_FAILED'].includes(o.order_status)
+            );
+            if (!orders.length) {
+                tbody.innerHTML = '<tr><td colspan="6">No confirmed orders or active deliveries yet.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = orders.map((o) => {
+                const addr = o.shipping_address || {};
+                const trk = o.shipment ? o.shipment.tracking_id : 'Not Dispatched';
+                return `
+                    <tr>
+                        <th>#${esc(o.order_number)}</th>
+                        <td>${esc(o.customer_name)}<br><small>${esc(addr.township || '')}, ${esc(addr.city || '')}</small></td>
+                        <td>${o.fulfillment_branch ? `<span class="branch-code-badge">${esc(o.fulfillment_branch.code)}</span>` : '—'}</td>
+                        <td>${esc(trk)}</td>
+                        <td><span class="status-pill">${esc(o.order_status)}</span></td>
+                        <td><button type="button" class="btn btn-primary js-deliv-track" data-order="${esc(o.order_number)}">Dispatch / Track</button></td>
+                    </tr>
+                `;
+            }).join('');
+            tbody.querySelectorAll('.js-deliv-track').forEach((btn) => {
+                btn.addEventListener('click', () => openOrderModal(btn.dataset.order));
+            });
+        }
+
+        // --- Catalog & Items (Upload & Delete) Tab ---
+        async function loadCatalog() {
+            const catSel = document.getElementById('new-prod-cat');
+            const tbody = document.getElementById('mgr-products-tbody');
+            const stBanner = document.getElementById('mgr-catalog-status');
+            if (!tbody) return;
+
+            const [catsRes, prodsRes] = await Promise.all([
+                api('/api/v1/admin/categories'),
+                api('/api/v1/admin/products?per_page=100'),
+            ]);
+            const cats = catsRes.data.categories || [];
+            if (catSel && cats.length) {
+                const prev = catSel.value;
+                catSel.innerHTML = cats.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+                if (prev) catSel.value = prev;
+            }
+
+            const products = prodsRes.data.products || [];
+            if (!products.length) {
+                tbody.innerHTML = '<tr><td colspan="7">No products in catalog.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = products.map((p) => `
+                <tr>
+                    <td>${p.main_image_url ? `<img src="${esc(p.main_image_url)}" alt="${esc(p.name)}" class="prod-thumb">` : '—'}</td>
+                    <th>${esc(p.name)}<br><small class="muted-text">${esc(p.sku || '')}</small></th>
+                    <td>${esc(p.category?.name || '')}</td>
+                    <td>${fmt(p.price)} MMK</td>
+                    <td>${p.stock}</td>
+                    <td><span class="status-pill">${esc(p.status)}</span></td>
+                    <td>
+                        <div class="branch-actions-cell">
+                            <button type="button" class="btn btn-outline js-prod-photo" data-id="${p.id}">📷 Photo</button>
+                            <button type="button" class="btn btn-outline js-prod-var" data-id="${p.id}">+ Variant</button>
+                            <button type="button" class="btn btn-outline js-prod-toggle" data-id="${p.id}" data-status="${esc(p.status)}">${p.status === 'ACTIVE' ? 'Draft' : 'Activate'}</button>
+                            <button type="button" class="btn btn-outline btn-danger-brand js-prod-del" data-id="${p.id}" data-name="${esc(p.name)}">Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+
+            tbody.querySelectorAll('.js-prod-photo').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.jpg,.jpeg,.png,.webp';
+                    input.onchange = async () => {
+                        if (!input.files || !input.files[0]) return;
+                        const fd = new FormData();
+                        fd.append('image', input.files[0]);
+                        fd.append('is_main', 'true');
+                        try {
+                            await api(`/api/v1/admin/products/${btn.dataset.id}/images`, { method: 'POST', body: fd });
+                            showBanner(stBanner, 'Product photo uploaded.');
+                            await loadCatalog();
+                        } catch (ex) { showBanner(stBanner, ex.message, true); }
+                    };
+                    input.click();
+                });
+            });
+
+            tbody.querySelectorAll('.js-prod-var').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const size = prompt('Variant Size (e.g. M, L, Free Size):', 'M');
+                    if (size === null) return;
+                    const color = prompt('Variant Color (e.g. Red, Gold):', 'Red');
+                    if (color === null) return;
+                    const stockRaw = prompt('Initial stock (MDY branch):', '5');
+                    if (stockRaw === null) return;
+                    try {
+                        await api(`/api/v1/admin/products/${btn.dataset.id}/variants`, {
+                            method: 'POST',
+                            body: JSON.stringify({ size, color, initial_stock: Number(stockRaw || 0) }),
+                        });
+                        showBanner(stBanner, `Added variant ${size}/${color}.`);
+                        await loadCatalog();
+                    } catch (ex) { showBanner(stBanner, ex.message, true); }
+                });
+            });
+
+            tbody.querySelectorAll('.js-prod-toggle').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    const nextStatus = btn.dataset.status === 'ACTIVE' ? 'DRAFT' : 'ACTIVE';
+                    try {
+                        await api(`/api/v1/admin/products/${btn.dataset.id}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ status: nextStatus }),
+                        });
+                        showBanner(stBanner, `Product status set to ${nextStatus}.`);
+                        await loadCatalog();
+                    } catch (ex) { showBanner(stBanner, ex.message, true); }
+                });
+            });
+
+            tbody.querySelectorAll('.js-prod-del').forEach((btn) => {
+                btn.addEventListener('click', async () => {
+                    if (!confirm(`Delete "${btn.dataset.name}"? (Items with past orders will be archived cleanly.)`)) return;
+                    try {
+                        const res = await api(`/api/v1/admin/products/${btn.dataset.id}`, { method: 'DELETE' });
+                        showBanner(stBanner, res.message || 'Product deleted.');
+                        await loadCatalog();
+                    } catch (ex) { showBanner(stBanner, ex.message, true); }
+                });
+            });
         }
 
         // --- Multi-Branch Management ---
@@ -693,12 +1017,61 @@
                 btn.classList.add('active');
                 const sec = document.getElementById(`sec-${btn.dataset.section}`);
                 if (sec) sec.hidden = false;
+                if (btn.dataset.section === 'receipts') await loadReceipts();
+                if (btn.dataset.section === 'deliveries') await loadDeliveries();
+                if (btn.dataset.section === 'catalog') await loadCatalog();
                 if (btn.dataset.section === 'branches') await loadBranches();
                 if (btn.dataset.section === 'inventory') await loadInventory(false);
                 if (btn.dataset.section === 'returns') await loadReturns();
                 if (btn.dataset.section === 'settings') await loadSettings();
                 if (btn.dataset.section === 'logs') await loadLogs();
             });
+        });
+
+        // Receipts filter tabs
+        document.querySelectorAll('#mgr-receipt-tabs .order-filter-pill').forEach((pill) => {
+            pill.addEventListener('click', () => {
+                document.querySelectorAll('#mgr-receipt-tabs .order-filter-pill').forEach((p) => p.classList.remove('active'));
+                pill.classList.add('active');
+                activeReceiptStatus = pill.dataset.payStatus || '';
+                loadReceipts();
+            });
+        });
+        document.getElementById('mgr-refresh-receipts-btn')?.addEventListener('click', loadReceipts);
+        document.getElementById('mgr-refresh-deliveries-btn')?.addEventListener('click', loadDeliveries);
+        document.getElementById('mgr-refresh-catalog-btn')?.addEventListener('click', loadCatalog);
+
+        document.getElementById('mgr-create-product-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const st = document.getElementById('mgr-create-product-status');
+            const form = e.target;
+            const imgInput = document.getElementById('new-prod-image');
+            const payload = {
+                name: document.getElementById('new-prod-name').value.trim(),
+                category_id: Number(document.getElementById('new-prod-cat').value),
+                price: Number(document.getElementById('new-prod-price').value),
+                mrp: document.getElementById('new-prod-mrp').value ? Number(document.getElementById('new-prod-mrp').value) : null,
+                default_size: document.getElementById('new-prod-size').value.trim() || 'Free Size',
+                default_color: document.getElementById('new-prod-color').value.trim() || 'Standard',
+                initial_stock: Number(document.getElementById('new-prod-stock').value || 0),
+                status: document.getElementById('new-prod-status').value,
+                description: document.getElementById('new-prod-desc').value.trim(),
+            };
+            try {
+                const res = await api('/api/v1/admin/products', { method: 'POST', body: JSON.stringify(payload) });
+                const prodId = res.data.product.id;
+                if (imgInput?.files?.[0]) {
+                    const fd = new FormData();
+                    fd.append('image', imgInput.files[0]);
+                    fd.append('is_main', 'true');
+                    await api(`/api/v1/admin/products/${prodId}/images`, { method: 'POST', body: fd });
+                }
+                showBanner(st, `Item "${res.data.product.name}" uploaded and published!`);
+                form.reset();
+                await loadCatalog();
+            } catch (ex) {
+                showBanner(st, ex.message, true);
+            }
         });
 
         // Order filter tabs & branch filter

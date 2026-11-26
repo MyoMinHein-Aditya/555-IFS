@@ -150,6 +150,15 @@ def user_has_permission(user, perm_code: str) -> bool:
     return perm_code in get_user_permissions(user)
 
 
+def user_is_admin(user) -> bool:
+    """True only for superusers, super_admin, or store_admin."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    return bool(set(get_user_roles(user)) & {'super_admin', 'store_admin'})
+
+
 def user_is_staff_member(user) -> bool:
     if not user or not getattr(user, 'is_authenticated', False):
         return False

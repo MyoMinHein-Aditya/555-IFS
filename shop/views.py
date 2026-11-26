@@ -5,7 +5,7 @@ from django.db.models import Prefetch, Q
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
-from accounts.rbac import user_is_staff_member
+from accounts.rbac import user_is_admin, user_is_staff_member
 from core.models import StoreSettings
 from .models import Category, Product, ProductVariant
 
@@ -72,7 +72,8 @@ def product_list(request, category_slug=None):
         'size_filter': size_filter,
         'available_sizes': sorted(set(available_sizes)),
         'store_settings': store_settings,
-        'is_manager': user_is_staff_member(request.user),
+        'is_manager': user_is_admin(request.user),
+        'is_admin': user_is_admin(request.user),
     })
 
 
@@ -80,7 +81,8 @@ def product_list(request, category_slug=None):
 def account_page(request):
     return render(request, 'shop/account.html', {
         'store_settings': StoreSettings.get_solo(),
-        'is_manager': user_is_staff_member(request.user),
+        'is_manager': user_is_admin(request.user),
+        'is_admin': user_is_admin(request.user),
     })
 
 
@@ -89,17 +91,22 @@ def order_track_page(request):
     return render(request, 'shop/order_track.html', {
         'store_settings': StoreSettings.get_solo(),
         'initial_order': (request.GET.get('order') or '').lstrip('#'),
-        'is_manager': user_is_staff_member(request.user),
+        'is_manager': user_is_admin(request.user),
+        'is_admin': user_is_admin(request.user),
     })
 
 
 @ensure_csrf_cookie
 def manager_dashboard_page(request):
+    is_admin = user_is_admin(request.user)
+    access_denied = bool(request.user.is_authenticated and not is_admin)
     return render(request, 'shop/manager_dashboard.html', {
         'store_settings': StoreSettings.get_solo(),
-        'is_manager': user_is_staff_member(request.user),
+        'is_manager': is_admin,
+        'is_admin': is_admin,
+        'access_denied': access_denied,
         'initial_order': (request.GET.get('order') or '').lstrip('#'),
-    })
+    }, status=403 if access_denied else 200)
 
 
 def policy_page(request, policy_type: str):
@@ -118,5 +125,6 @@ def locations_page(request):
     return render(request, 'shop/locations.html', {
         'branches': branches,
         'store_settings': StoreSettings.get_solo(),
-        'is_manager': user_is_staff_member(request.user),
+        'is_manager': user_is_admin(request.user),
+        'is_admin': user_is_admin(request.user),
     })

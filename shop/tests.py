@@ -537,3 +537,138 @@ class MultiBranchAndFulfillmentTests(BaseStoreTestCase):
         # MDY manager CANNOT view/modify YGN branch inventory or details
         self.assertEqual(self.client.get('/api/v1/admin/branches/YGN/inventory', **mdy_headers).status_code, 403)
         self.assertEqual(self.client.patch('/api/v1/admin/branches/YGN', data=json.dumps({'contact_number': '09000'}), content_type='application/json', **mdy_headers).status_code, 403)
+
+
+class AdminPanelAccessAndWorkflowTests(BaseStoreTestCase):
+    def test_admin_panel_strict_admin_only_access(self):
+        # Unauthenticated sees sign-in gate
+        for path in ['/admin-panel/', '/manager/']:
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200)
+            self.assertContains(resp, 'Admin Panel Sign In')
+
+        # Customer session is rejected with 403
+        self.client.force_login(self.customer)
+        resp_cust = self.client.get('/admin-panel/')
+        self.assertEqual(resp_cust.status_code, 403)
+        self.assertContains(resp_cust, 'Admin Access Only', status_code=403)
+
+        # Non-admin staff roles (order_manager / inventory_manager) are rejected with 403
+        for non_admin in [self.order_manager, self.inv_manager]:
+            self.client.force_login(non_admin)
+            resp_staff = self.client.get('/admin-panel/')
+            self.assertEqual(resp_staff.status_code, 403)
+
+        # store_admin & superuser are allowed
+        self.client.force_login(self.store_admin)
+        resp_admin = self.client.get('/admin-panel/')
+        self.assertEqual(resp_admin.status_code, 200)
+        self.assertContains(resp_admin, 'Receipts &amp; Payments')
+        self.assertContains(resp_admin, 'Deliveries')
+        self.assertContains(resp_admin, 'Upload &amp; Delete Items')
+
+        su = User.objects.create_superuser('rootadmin@example.com', 'rootadmin@example.com', 'StrongPass123!')
+        self.client.force_login(su)
+        self.assertEqual(self.client.get('/admin-panel/').status_code, 200)
+
+    def test_admin_upload_delete_item_receipt_approval_and_delivery_tracking(self):
+        admin_headers = self.auth_headers('admin@example.com')
+        cust_headers = self.auth_headers('cust1@example.com')
+
+        # 1. Admin uploads a new product + main image, then deletes it
+        r_create = self.client.post('/api/v1/admin/products', data=json.dumps({
+            'name': 'Banarasi Festive Kurta',
+            'category_id': self.cat.id,
+            'price': 95000,
+            'default_size': 'L',
+            'default_color': 'Deep Burgundy',
+            'initial_stock': 6,
+            'status': 'ACTIVE',
+        }), content_type='application/json', **admin_headers)
+        self.assertEqual(r_create.status_code, 201)
+        new_pid = r_create.json()['data']['product']['id']
+
+        r_img = self.client.post(
+            f'/api/v1/admin/products/{new_pid}/images',
+            data={'image': make_test_png('kurta.png'), 'is_main': 'true'},
+            **admin_headers,
+        )
+        self.assertEqual(r_img.status_code, 201)
+
+        # Non-admin customer cannot create or delete products
+        self.assertEqual(
+            self.client.delete(f'/api/v1/admin/products/{new_pid}', **cust_headers).status_code,
+            403,
+        )
+        r_del = self.client.delete(f'/api/v1/admin/products/{new_pid}', **admin_headers)
+        self.assertEqual(r_del.status_code, 200)
+        self.assertFalse(Product.objects.filter(id=new_pid).exists())
+
+        # 2. Customer checks out and submits a KBZPay receipt
+        self.client.post('/api/v1/cart/items', data=json.dumps({'variant_id': self.variant.id, 'quantity': 1}), content_type='application/json', **cust_headers)
+        r_order = self.client.post('/api/v1/checkout/place-order', data=json.dumps({
+            'customer_name': 'Hnin Wai',
+            'customer_phone': '+959777000111',
+            'payment_method': 'KBZPAY',
+            'shipping_address': {
+                'recipient_name': 'Hnin Wai',
+                'phone': '+959777000111',
+                'township': 'Bahan',
+                'city': 'Yangon',
+                'address_line1': 'No. 42 Kabar Aye Rd',
+            },
+        }), content_type='application/json', **cust_headers)
+        self.assertEqual(r_order.status_code, 201)
+        order_num = r_order.json()['data']['order']['order_number']
+        payment_id = r_order.json()['data']['order']['payment']['id']
+
+        r_proof = self.client.post(f'/api/v1/payments/{order_num}/submit', data={
+            'proof_image': make_test_png('kbz_receipt.png'),
+            'customer_reference': 'KBZ-889900',
+            'submitted_amount': '52000',
+        }, **cust_headers)
+        self.assertEqual(r_proof.status_code, 200)
+
+        # 3. Admin checks payments list & receipt screenshot proof; customer is denied
+        self.assertEqual(self.client.get(f'/api/v1/admin/payments/{payment_id}/proof', **cust_headers).status_code, 403)
+        r_pay_list = self.client.get('/api/v1/admin/payments?status=PAYMENT_SUBMITTED', **admin_headers)
+        self.assertEqual(r_pay_list.status_code, 200)
+        self.assertTrue(any(p['id'] == payment_id for p in r_pay_list.json()['data']['payments']))
+
+        r_proof_get = self.client.get(f'/api/v1/admin/payments/{payment_id}/proof', **admin_headers)
+        self.assertEqual(r_proof_get.status_code, 200)
+        r_proof_get.close()
+
+        # 4. Admin approves payment, dispatches delivery, and tracks to DELIVERED
+        r_verify = self.client.post(f'/api/v1/admin/payments/{payment_id}/verify', data=json.dumps({
+            'received_amount': 52000,
+            'transaction_reference': 'KBZ-889900',
+            'notes': 'Verified against KBZPay statement',
+        }), content_type='application/json', **admin_headers)
+        self.assertEqual(r_verify.status_code, 200)
+        self.assertEqual(r_verify.json()['data']['payment']['status'], 'PAID')
+
+        r_ship = self.client.post(f'/api/v1/admin/shipping/orders/{order_num}/shipments', data=json.dumps({
+            'tracking_id': 'RYX-2026-001',
+            'delivery_cost': 2000,
+            'mark_shipped': True,
+        }), content_type='application/json', **admin_headers)
+        self.assertEqual(r_ship.status_code, 201)
+        ship_id = r_ship.json()['data']['shipment']['id']
+
+        for step, loc in [('IN_TRANSIT', 'Yangon Hub'), ('OUT_FOR_DELIVERY', 'Bahan Rider'), ('DELIVERED', 'Customer Doorstep')]:
+            r_trk = self.client.post(f'/api/v1/admin/shipping/shipments/{ship_id}/tracking', data=json.dumps({
+                'status': step,
+                'location': loc,
+                'description': f'Step updated to {step}',
+            }), content_type='application/json', **admin_headers)
+            self.assertEqual(r_trk.status_code, 200)
+
+        final_order = Order.objects.get(order_number=order_num)
+        self.assertEqual(final_order.order_status, Order.STATUS_DELIVERED)
+
+        # Verify Viber order notification URL points to /admin-panel/
+        from core.services import get_store_settings
+        from notifications.services import format_viber_new_order_message
+        self.assertIn(f'/admin-panel/?order={order_num}', format_viber_new_order_message(final_order, get_store_settings()))
+

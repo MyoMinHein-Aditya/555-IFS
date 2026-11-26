@@ -505,8 +505,8 @@
             <a href="{% url 'shop:account' %}" class="nav-link-pill" id="nav-account-link">
                 {% if user.is_authenticated %}👤 {{ user.first_name|default:user.username }}{% else %}👤 <span data-translate="nav_account">Account</span>{% endif %}
             </a>
-            {% if is_manager %}
-                <a href="{% url 'shop:manager_dashboard' %}" class="nav-link-pill nav-link-manager">⚙️ Manager</a>
+            {% if is_admin %}
+                <a href="{% url 'shop:admin_panel' %}" class="nav-link-pill nav-link-manager">⚙️ Admin Panel</a>
             {% endif %}
 
             <!-- Language Switcher -->
