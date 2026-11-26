@@ -1,0 +1,38 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% if policy_type == 'privacy' %}Privacy Policy{% else %}Terms of Service{% endif %} | {{ store_settings.store_name }}</title>
+    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
+</head>
+<body>
+    <header class="navbar">
+        <a href="{% url 'shop:product_list' %}" class="logo-container">
+            <span class="logo-emoji">✨</span>
+            <div class="logo-text">
+                <span class="brand-name">555 Store</span>
+                <span class="brand-tagline">Indian Fashion & Essentials</span>
+            </div>
+        </a>
+        <div class="nav-actions">
+            <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Back to Shop</a>
+            <a href="{% url 'shop:order_track' %}" class="nav-link-pill">📦 Track Order</a>
+        </div>
+    </header>
+    <main class="subpage-container">
+        <div class="subpage-card">
+            {% if policy_type == 'privacy' %}
+                <h1>Privacy Policy</h1>
+                <p>{{ store_settings.store_name }} respects customer privacy. Information collected during registration, checkout, KBZPay verification, and Ninja Van Myanmar delivery (name, phone, address, and optional payment screenshot) is used strictly to fulfill and verify your orders and provide delivery updates.</p>
+                <p>Payment screenshots and order records are accessible only to authorized store managers. Customers may edit or delete their account at any time from the Account page.</p>
+            {% else %}
+                <h1>Terms of Service &amp; Return Policy</h1>
+                <p>All orders placed on {{ store_settings.store_name }} are priced in {{ store_settings.currency_code }}. KBZPay orders reserve stock for {{ store_settings.reservation_expiry_minutes }} minutes pending payment verification by the shop manager.</p>
+                <p>Returns or size/color exchanges may be requested within {{ store_settings.return_window_days }} days of delivery for eligible unused items with tags intact. Deliveries are fulfilled across Myanmar via Ninja Van Myanmar.</p>
+            {% endif %}
+        </div>
+    </main>
+</body>
+</html>

@@ -4,8 +4,11 @@ from . import views
 app_name = 'shop'
 
 urlpatterns = [
-    # Homepage: Shows all items
     path('', views.product_list, name='product_list'),
-    # Category page: Filters by item type (e.g., /puja-essentials/)
+    path('account/', views.account_page, name='account'),
+    path('orders/track/', views.order_track_page, name='order_track'),
+    path('manager/', views.manager_dashboard_page, name='manager_dashboard'),
+    path('privacy/', views.policy_page, {'policy_type': 'privacy'}, name='privacy_policy'),
+    path('terms/', views.policy_page, {'policy_type': 'terms'}, name='terms_of_service'),
     path('<slug:category_slug>/', views.product_list, name='product_list_by_category'),
 ]

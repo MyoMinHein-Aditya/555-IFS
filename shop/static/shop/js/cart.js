@@ -1,517 +1,731 @@
-/* ==========================================
-   555 Indian Fashion Store - E-commerce Logic
-   Local Storage Cart & Viber Multi-Checkout
-   With Bilingual Myanmar/English i18n System
-   ========================================== */
+/* ==========================================================
+   555 Indian Fashion Store — Live Backend E-Commerce Client
+   Connects Storefront UI to /api/v1/ (Cart, Variants, Wishlist,
+   Checkout, KBZPay Manual Proof Upload, Search Autocomplete)
+   With Bilingual EN / မြန်မာ Support
+   ========================================================== */
 
-document.addEventListener('DOMContentLoaded', () => {
-    // Initialize elements
-    const cartDrawer = document.getElementById('cart-drawer');
-    const cartBackdrop = document.getElementById('cart-drawer-backdrop');
-    const cartOpenBtn = document.getElementById('cart-open-btn');
-    const cartCloseBtn = document.getElementById('cart-close-btn');
-    const quickViewModal = document.getElementById('quick-view-modal');
-    const quickViewCloseBtn = document.getElementById('quick-view-close-btn');
-    
-    // Load cart state from LocalStorage
-    let cart = JSON.parse(localStorage.getItem('555_shop_cart')) || [];
+(function () {
+    function getCookie(name) {
+        const match = document.cookie.match(new RegExp('(^|; )' + name + '=([^;]+)'));
+        return match ? decodeURIComponent(match[2]) : '';
+    }
 
-    // --- BILINGUAL MULTI-LANGUAGE DICTIONARY ---
-    const uiTranslations = {
-        en: {
-            brand_tagline: "Indian Fashion & Essentials",
-            search_placeholder: "Search sarees, mhendi, accessories...",
-            hero_subtitle: "Boutique Collection",
-            hero_title: "Experience the Rich Elegance of Indian Traditions",
-            hero_description: "Browse our handpicked assortment of premium organic Mhendi, luxury fabrics, traditional sarees, and authentic puja items. Exclusively curated for Myanmar, with fast local cash on delivery.",
-            hero_cta: "Start Shopping",
-            all_collections: "All Collections",
-            sort_label: "Sort By:",
-            sort_newest: "Newest First",
-            sort_price_low: "Price: Low to High",
-            sort_price_high: "Price: High to Low",
-            showing_results: "Showing results",
-            for_category: "for category",
-            matching_query: "matching query",
-            clear_all_filters: "Clear All Filters",
-            empty_title: "No Items Found",
-            empty_desc: "We couldn't find any products matching your selection. Please adjust your search keyword or check other categories!",
-            empty_btn: "Show All Products",
-            cart_title: "My Shopping Bag",
-            cart_subtotal_label: "Subtotal:",
-            cart_delivery_label: "Delivery Charge:",
-            cart_grand_total_label: "Grand Total:",
-            checkout_btn: "Checkout via Viber",
-            btn_add_bag: "Add to Bag 🛍️",
-            footer_about: "Your premium gateway to exquisite Indian fashion, pure organic mehendi, elegant traditional dress wear, and authentic puja essentials based right here in Yangon, Myanmar. We bridge quality, tradition, and reliable service.",
-            footer_col_collections: "Our Collections",
-            footer_col_support: "Delivery & Support",
-            footer_phone: "Phone",
-            footer_hours: "Hours",
-            footer_policy_note: "🛵 Downtown Yangon delivery: Same-Day / Next-Day.<br>📦 Cities across Myanmar: Swift Cash on Delivery via Royal Express.",
-            footer_copy: "© 2026 555 Indian Fashion Store. All Rights Reserved. Yangon, Myanmar.",
-            footer_privacy: "Privacy Policy",
-            footer_terms: "Terms of Service",
-            
-            // Dynamic UI elements
-            instock: "In Stock",
-            outstock: "Out of Stock",
-            soldout: "Sold Out",
-            details: "Details",
-            lowstock_count: "Only {num} Left",
-            
-            // Cart messages
-            cart_empty: "Your shopping bag is empty.<br>Start adding beautiful items! 🛍️",
-            free_delivery_success: "🎉 Your order gets FREE Delivery!",
-            free_delivery_warning: "Add {num} MMK more for FREE Delivery!",
-            
-            // Viber message compiler strings
-            wa_mingalabar: "Mingalabar 555 Store! 🇲🇲✨\nI would like to place an order for the following items:\n\n",
-            wa_order_details: "📦 ORDER DETAILS:\n",
-            wa_quantity: "   - Quantity: ",
-            wa_price: "   - Price: ",
-            wa_subtotal: "   - Subtotal: ",
-            wa_sub: "💵 SUB-TOTAL: ",
-            wa_del: "🚚 DELIVERY CHARGE: ",
-            wa_grand: "💰 GRAND TOTAL: ",
-            wa_thanks: "Please confirm the stock, payment, and delivery options! Thank you! 😊",
-            wa_free: "FREE",
-            
-            // Database Category Maps
-            mhendi: "Mhendi"
-        },
-        my: {
-            brand_tagline: "အိန္ဒိယဖက်ရှင်နှင့် လူသုံးကုန်ပစ္စည်းများ",
-            search_placeholder: "ဆာရီ၊ မဟန္ဒီ၊ အသုံးအဆောင်ပစ္စည်းများကို ရှာဖွေပါ...",
-            hero_subtitle: "လူကြိုက်များသော စုစည်းမှု",
-            hero_title: "ခန့်ညားထည်ဝါပြီး စွဲမက်ဖွယ်ကောင်းသော အိန္ဒိယရိုးရာအလှတရားများ",
-            hero_description: "သဘာဝအော်ဂဲနစ် မဟန္ဒီဆေးများ၊ အဆင့်မြင့် အထည်အလိပ်များ၊ ရိုးရာဆာရီများနှင့် စစ်မှန်သော ပူဂျာဝတ်ပြုပစ္စည်းများကို စုံလင်စွာ ရွေးချယ်ဝယ်ယူနိုင်ပါသည်။ မြန်မာတစ်နိုင်ငံလုံးသို့ ငွေချေစနစ်ဖြင့် အမြန်ပို့ဆောင်ပေးပါသည်။",
-            hero_cta: "စတင်ဝယ်ယူမည်",
-            all_collections: "ပစ္စည်းအားလုံး",
-            sort_label: "အစဉ်လိုက် စီရန်:",
-            sort_newest: "နောက်ဆုံးပေါ် အရင်ပြရန်",
-            sort_price_low: "ဈေးနှုန်း: အနိမ့်မှ အမြင့်",
-            sort_price_high: "ဈေးနှုန်း: အမြင့်မှ အနိမ့်",
-            showing_results: "ပြသထားသော ရလဒ်များ -",
-            for_category: "ကဏ္ဍ -",
-            matching_query: "ရှာဖွေမှု -",
-            clear_all_filters: "ဇကာစစ်မှုအားလုံးကို ဖယ်ရှားမည်",
-            empty_title: "မည်သည့်ပစ္စည်းမှ မတွေ့ရှိပါ",
-            empty_desc: "သင်ရွေးချယ်ထားသော စံနှုန်းများနှင့် ကိုက်ညီသည့် ပစ္စည်းများ မရှိသေးပါ။ အခြားကဏ္ဍများကို ရှာဖွေကြည့်ပါ!",
-            empty_btn: "ပစ္စည်းအားလုံး ပြန်ပြပါ",
-            cart_title: "ကျွန်ုပ်၏ ခြင်းတောင်း",
-            cart_subtotal_label: "စုစုပေါင်း ဈေးနှုန်း:",
-            cart_delivery_label: "ပို့ဆောင်ခ:",
-            cart_grand_total_label: "စုစုပေါင်း ကျသင့်ငွေ:",
-            checkout_btn: "Viber မှတစ်ဆင့် မှာယူမည်",
-            btn_add_bag: "ခြင်းထဲထည့်မည် 🛍️",
-            footer_about: "၅၅၅ စတိုးသည် ကောင်းမွန်သောအရည်အသွေး၊ အစဉ်အလာနှင့် စိတ်ချရသော ဝန်ဆောင်မှုများကို ပေါင်းကူးပေးပြီး၊ အဆင့်မြင့် အိန္ဒိယဖက်ရှင်၊ သဘာဝအော်ဂဲနစ် မဟန္ဒီ နှင့် စစ်မှန်သော ပူဂျာဝတ်ပြုပစ္စည်းများကို ရန်ကုန်မြို့တွင် အကောင်းဆုံးဝန်ဆောင်မှုများဖြင့် တင်သွင်းရောင်းချပေးနေပါသည်။",
-            footer_col_collections: "ကျွန်ုပ်တို့၏ ကဏ္ဍများ",
-            footer_col_support: "ပို့ဆောင်ရေးနှင့် အကူအညီ",
-            footer_phone: "ဖုန်း",
-            footer_hours: "ဖွင့်ချိန်",
-            footer_policy_note: "🛵 ရန်ကုန်မြို့တွင်း ပို့ဆောင်မှု- တစ်ရက်တည်း သို့မဟုတ် နောက်တစ်ရက် အရောက်ပို့ဆောင်ပေးပါသည်။<br>📦 နယ်မြို့များသို့ ပို့ဆောင်မှု- Royal Express ဖြင့် အိမ်ရောက်ငွေချေစနစ်ဖြင့် ပို့ဆောင်ပေးပါသည်။",
-            footer_copy: "© ၂၀၂၆ ၅၅၅ အိန္ဒိယဖက်ရှင်နှင့် လူသုံးကုန်စတိုး။ မူပိုင်ခွင့်များအားလုံး ရယူပြီးဖြစ်သည်။ ရန်ကုန်မြို့၊ မြန်မာနိုင်ငံ။",
-            footer_privacy: "ကိုယ်ရေးအချက်အလက် မူဝါဒ",
-            footer_terms: "အသုံးပြုမှု စည်းကမ်းချက်များ",
-            
-            // Dynamic UI elements
-            instock: "ပစ္စည်းရှိသည်",
-            outstock: "ပစ္စည်းပြတ်နေသည်",
-            soldout: "ပစ္စည်းပြတ်နေသည်",
-            details: "အသေးစိတ်",
-            lowstock_count: "{num} ခုသာ ကျန်ပါတော့သည်",
-            
-            // Cart messages
-            cart_empty: "ခြင်းတောင်းထဲတွင် မည်သည့်ပစ္စည်းမှ မရှိသေးပါ။<br>လှပသောပစ္စည်းများကို စတင်ထည့်သွင်းလိုက်ပါ! 🛍️",
-            free_delivery_success: "🎉 သင့်မှာယူမှုသည် ပို့ဆောင်ခ အခမဲ့ ရရှိပါပြီ!",
-            free_delivery_warning: "အခမဲ့ ပို့ဆောင်ခရရှိရန် နောက်ထပ် {num} MMK ထပ်ထည့်ပါ!",
-            
-            // Viber message compiler strings
-            wa_mingalabar: "မင်္ဂလာပါ ၅၅၅ စတိုးရှင်ခင်ဗျာ! 🇲🇲✨\nအောက်ပါပစ္စည်းများကို မှာယူလိုပါသည် -\n\n",
-            wa_order_details: "📦 မှာယူမှုအသေးစိတ် -\n",
-            wa_quantity: "   - အရေအတွက် - ",
-            wa_price: "   - ဈေးနှုန်း - ",
-            wa_subtotal: "   - စုစုပေါင်း - ",
-            wa_sub: "💵 စုစုပေါင်းဈေးနှုန်း - ",
-            wa_del: "🚚 ပို့ဆောင်ခ - ",
-            wa_grand: "💰 စုစုပေါင်းကျသင့်ငွေ - ",
-            wa_thanks: "ပစ္စည်းများ ရရှိနိုင်မှု၊ ငွေပေးချေမှုနှင့် ပို့ဆောင်ခအသေးစိတ်ကို အတည်ပြုပေးပါရန်! ကျေးဇူးတင်ပါသည်ခင်ဗျာ! 😊",
-            wa_free: "အခမဲ့",
-            
-            // Database Category Maps
-            mhendi: "မဟန္ဒီဆေးဆိုးဆေး"
+    function escapeHtml(str) {
+        return String(str ?? '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatNumber(num) {
+        const n = Math.round(Number(num) || 0);
+        return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    async function apiFetch(url, options = {}) {
+        const headers = options.headers ? { ...options.headers } : {};
+        if (!(options.body instanceof FormData) && !headers['Content-Type']) {
+            headers['Content-Type'] = 'application/json';
         }
-    };
+        const csrf = getCookie('csrftoken');
+        if (csrf) headers['X-CSRFToken'] = csrf;
 
-    // Current active language loaded from local storage
-    let currentLang = localStorage.getItem('555_language') || 'en';
-
-    window.changeLanguage = function(lang) {
-        currentLang = lang;
-        localStorage.setItem('555_language', lang);
-        applyTranslations();
-    };
-
-    function applyTranslations() {
-        const langData = uiTranslations[currentLang];
-        if (!langData) return;
-
-        // 1. Update language switcher button active styles
-        document.querySelectorAll('.lang-btn').forEach(btn => {
-            btn.classList.remove('active');
-        });
-        const activeBtn = document.getElementById(`lang-btn-${currentLang}`);
-        if (activeBtn) activeBtn.classList.add('active');
-
-        // 2. Translate standard elements with [data-translate]
-        document.querySelectorAll('[data-translate]').forEach(el => {
-            const key = el.getAttribute('data-translate');
-            if (langData[key]) {
-                el.innerHTML = langData[key];
-            }
-        });
-
-        // 3. Translate input placeholders with [data-translate-placeholder]
-        document.querySelectorAll('[data-translate-placeholder]').forEach(el => {
-            const key = el.getAttribute('data-translate-placeholder');
-            if (langData[key]) {
-                el.placeholder = langData[key];
-            }
-        });
-
-        // 4. Translate Category Pill Names dynamically from DB outputs
-        document.querySelectorAll('[data-translate-category]').forEach(el => {
-            const catName = el.getAttribute('data-translate-category');
-            if (currentLang === 'my') {
-                if (catName.toLowerCase() === 'mhendi') {
-                    el.textContent = langData.mhendi;
-                }
-            } else {
-                el.textContent = catName;
-            }
-        });
-
-        // 5. Translate stock statuses inside the product cards
-        document.querySelectorAll('.stock-status').forEach(el => {
-            if (el.classList.contains('sold-out')) {
-                el.textContent = langData.soldout;
-            } else {
-                el.textContent = langData.instock;
-            }
-        });
-
-        // 6. Translate dynamic overlay badges in the grid
-        document.querySelectorAll('.badge').forEach(el => {
-            if (el.classList.contains('badge-sold-out')) {
-                el.textContent = langData.soldout;
-            } else if (el.classList.contains('badge-low-stock')) {
-                const text = el.textContent;
-                const match = text.match(/\d+/);
-                if (match) {
-                    el.textContent = langData.lowstock_count.replace('{num}', match[0]);
-                }
-            } else if (el.classList.contains('badge-new')) {
-                el.textContent = currentLang === 'my' ? "လူကြိုက်များ" : "Popular";
-            }
-        });
-
-        // 7. Translate details buttons
-        document.querySelectorAll('.btn-outline').forEach(el => {
-            el.textContent = langData.details;
-        });
-
-        // 8. Translate Add to Bag buttons on the grid cards
-        document.querySelectorAll('.btn-primary').forEach(el => {
-            if (el.id !== 'modal-add-to-cart-btn') {
-                el.innerHTML = langData.btn_add_bag;
-            }
-        });
-
-        // 9. Re-render cart drawer to ensure correct labels
-        renderCart();
+        const resp = await fetch(url, { credentials: 'same-origin', ...options, headers });
+        const json = await resp.json().catch(() => ({}));
+        if (!resp.ok || json.success === false) {
+            const msg = json?.error?.message || `Request failed (${resp.status})`;
+            throw new Error(msg);
+        }
+        return json;
     }
 
-    // --- CART DRAWER CONTROLS ---
-    function openCart() {
-        cartDrawer.classList.add('open');
-        cartBackdrop.classList.add('open');
-    }
-
-    function closeCart() {
-        cartDrawer.classList.remove('open');
-        cartBackdrop.classList.remove('open');
-    }
-
-    if (cartOpenBtn) cartOpenBtn.addEventListener('click', openCart);
-    if (cartCloseBtn) cartCloseBtn.addEventListener('click', closeCart);
-    if (cartBackdrop) cartBackdrop.addEventListener('click', closeCart);
-
-    // --- QUICK VIEW MODAL CONTROLS ---
-    function closeQuickView() {
-        quickViewModal.classList.remove('open');
-    }
-
-    if (quickViewCloseBtn) quickViewCloseBtn.addEventListener('click', closeQuickView);
-    if (quickViewModal) {
-        quickViewModal.addEventListener('click', (e) => {
-            if (e.target === quickViewModal) closeQuickView();
+    // Light-dismiss polyfill fallback for <dialog closedby="any">
+    function wireDialogFallback(dialog) {
+        if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+        const outside = (e) => {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => {
+            if (dialog.getAttribute('closedby') === 'any') pressedOutside = outside(e);
+        });
+        dialog.addEventListener('pointerup', (e) => {
+            if (dialog.getAttribute('closedby') === 'any' && pressedOutside && outside(e)) dialog.close();
         });
     }
 
-    // --- CART SYSTEM LOGIC ---
-    function saveCart() {
-        localStorage.setItem('555_shop_cart', JSON.stringify(cart));
-        updateCartBadge();
-        renderCart();
-    }
+    document.addEventListener('DOMContentLoaded', () => {
+        const cartDrawer = document.getElementById('cart-drawer');
+        const cartBackdrop = document.getElementById('cart-drawer-backdrop');
+        const cartOpenBtn = document.getElementById('cart-open-btn');
+        const cartCloseBtn = document.getElementById('cart-close-btn');
+        const quickViewModal = document.getElementById('quick-view-modal');
+        const quickViewCloseBtn = document.getElementById('quick-view-close-btn');
+        const checkoutModal = document.getElementById('checkout-modal');
+        const checkoutCloseBtn = document.getElementById('checkout-close-btn');
 
-    function updateCartBadge() {
-        const cartBadges = document.querySelectorAll('.cart-badge');
-        const totalItemsCount = cart.reduce((sum, item) => sum + item.qty, 0);
-        
-        cartBadges.forEach(badge => {
-            badge.textContent = totalItemsCount;
-            if (totalItemsCount > 0) {
-                badge.style.display = 'flex';
-            } else {
-                badge.style.display = 'none';
-            }
+        wireDialogFallback(quickViewModal);
+        wireDialogFallback(checkoutModal);
+
+        let storeSettings = null;
+        let currentCart = null;
+        let currentQuickProduct = null;
+        let activeOrderForPayment = null;
+
+        const uiTranslations = {
+            en: {
+                brand_tagline: 'Indian Fashion & Essentials',
+                search_placeholder: 'Search sarees, mhendi, accessories...',
+                hero_subtitle: 'Boutique Collection',
+                hero_title: 'Experience the Rich Elegance of Indian Traditions',
+                hero_description: 'Browse our handpicked assortment of premium organic Mhendi, luxury fabrics, traditional sarees, and authentic puja items. Exclusively curated for Myanmar, with KBZPay and Ninja Van delivery.',
+                hero_cta: 'Start Shopping',
+                all_collections: 'All Collections',
+                sort_label: 'Sort By:',
+                sort_newest: 'Newest First',
+                sort_price_low: 'Price: Low to High',
+                sort_price_high: 'Price: High to Low',
+                showing_results: 'Showing results',
+                for_category: 'for category',
+                matching_query: 'matching query',
+                clear_all_filters: 'Clear All Filters',
+                empty_title: 'No Items Found',
+                empty_desc: "We couldn't find any products matching your selection. Please adjust your search keyword or check other categories!",
+                empty_btn: 'Show All Products',
+                cart_title: 'My Shopping Bag',
+                cart_subtotal_label: 'Subtotal:',
+                cart_delivery_label: 'Delivery Charge:',
+                cart_grand_total_label: 'Grand Total:',
+                checkout_btn: 'Proceed to Checkout',
+                btn_add_bag: 'Add to Bag 🛍️',
+                nav_track: '📦 Track Order',
+                nav_account: 'Account',
+                cart_empty: 'Your shopping bag is empty.<br>Start adding beautiful items! 🛍️',
+                free_delivery_success: '🎉 Your order gets FREE Delivery!',
+                free_delivery_warning: 'Add {num} MMK more for FREE Delivery!',
+                wa_free: 'FREE',
+            },
+            my: {
+                brand_tagline: 'အိန္ဒိယဖက်ရှင်နှင့် လူသုံးကုန်ပစ္စည်းများ',
+                search_placeholder: 'ဆာရီ၊ မဟန္ဒီ၊ အသုံးအဆောင်ပစ္စည်းများကို ရှာဖွေပါ...',
+                hero_subtitle: 'လူကြိုက်များသော စုစည်းမှု',
+                hero_title: 'ခန့်ညားထည်ဝါပြီး စွဲမက်ဖွယ်ကောင်းသော အိန္ဒိယရိုးရာအလှတရားများ',
+                hero_description: 'သဘာဝအော်ဂဲနစ် မဟန္ဒီဆေးများ၊ အဆင့်မြင့် အထည်အလိပ်များ၊ ရိုးရာဆာရီများနှင့် စစ်မှန်သော ပူဂျာဝတ်ပြုပစ္စည်းများကို စုံလင်စွာ ရွေးချယ်ဝယ်ယူနိုင်ပါသည်။ KBZPay နှင့် Ninja Van Myanmar ဖြင့် ပို့ဆောင်ပေးပါသည်။',
+                hero_cta: 'စတင်ဝယ်ယူမည်',
+                all_collections: 'ပစ္စည်းအားလုံး',
+                sort_label: 'အစဉ်လိုက် စီရန်:',
+                sort_newest: 'နောက်ဆုံးပေါ် အရင်ပြရန်',
+                sort_price_low: 'ဈေးနှုန်း: အနိမ့်မှ အမြင့်',
+                sort_price_high: 'ဈေးနှုန်း: အမြင့်မှ အနိမ့်',
+                showing_results: 'ပြသထားသော ရလဒ်များ -',
+                for_category: 'ကဏ္ဍ -',
+                matching_query: 'ရှာဖွေမှု -',
+                clear_all_filters: 'ဇကာစစ်မှုအားလုံးကို ဖယ်ရှားမည်',
+                empty_title: 'မည်သည့်ပစ္စည်းမှ မတွေ့ရှိပါ',
+                empty_desc: 'သင်ရွေးချယ်ထားသော စံနှုန်းများနှင့် ကိုက်ညီသည့် ပစ္စည်းများ မရှိသေးပါ။',
+                empty_btn: 'ပစ္စည်းအားလုံး ပြန်ပြပါ',
+                cart_title: 'ကျွန်ုပ်၏ ခြင်းတောင်း',
+                cart_subtotal_label: 'စုစုပေါင်း ဈေးနှုန်း:',
+                cart_delivery_label: 'ပို့ဆောင်ခ:',
+                cart_grand_total_label: 'စုစုပေါင်း ကျသင့်ငွေ:',
+                checkout_btn: 'အော်ဒါတင်ရန် ဆက်လက်လုပ်ဆောင်မည်',
+                btn_add_bag: 'ခြင်းထဲထည့်မည် 🛍️',
+                nav_track: '📦 အော်ဒါစစ်ဆေးရန်',
+                nav_account: 'အကောင့်',
+                cart_empty: 'ခြင်းတောင်းထဲတွင် မည်သည့်ပစ္စည်းမှ မရှိသေးပါ။<br>လှပသောပစ္စည်းများကို စတင်ထည့်သွင်းလိုက်ပါ! 🛍️',
+                free_delivery_success: '🎉 သင့်မှာယူမှုသည် ပို့ဆောင်ခ အခမဲ့ ရရှိပါပြီ!',
+                free_delivery_warning: 'အခမဲ့ ပို့ဆောင်ခရရှိရန် နောက်ထပ် {num} MMK ထပ်ထည့်ပါ!',
+                wa_free: 'အခမဲ့',
+            },
+        };
+
+        let currentLang = localStorage.getItem('555_language') || 'en';
+
+        function applyTranslations() {
+            const langData = uiTranslations[currentLang] || uiTranslations.en;
+            document.querySelectorAll('.lang-btn').forEach((b) => b.classList.remove('active'));
+            const activeBtn = document.getElementById(`lang-btn-${currentLang}`);
+            if (activeBtn) activeBtn.classList.add('active');
+
+            document.querySelectorAll('[data-translate]').forEach((el) => {
+                const key = el.getAttribute('data-translate');
+                if (langData[key]) el.innerHTML = langData[key];
+            });
+            document.querySelectorAll('[data-translate-placeholder]').forEach((el) => {
+                const key = el.getAttribute('data-translate-placeholder');
+                if (langData[key]) el.placeholder = langData[key];
+            });
+            if (currentCart) renderCart(currentCart);
+        }
+
+        document.querySelectorAll('.lang-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                currentLang = btn.dataset.lang || 'en';
+                localStorage.setItem('555_language', currentLang);
+                applyTranslations();
+            });
         });
-    }
 
-    window.addToCart = function(id, name, price, image) {
-        const parsedPrice = parseFloat(price);
-        const existingItem = cart.find(item => item.id === id);
-        
-        if (existingItem) {
-            existingItem.qty += 1;
-        } else {
-            cart.push({
-                id: id,
-                name: name,
-                price: parsedPrice,
-                image: image,
-                qty: 1
+        // Sort & Size filters
+        const sortSelect = document.getElementById('sort-select');
+        if (sortSelect) {
+            sortSelect.addEventListener('change', () => {
+                const params = new URLSearchParams(window.location.search);
+                params.set('sort', sortSelect.value);
+                window.location.search = params.toString();
             });
         }
-        
-        saveCart();
-        openCart();
-    };
+        const sizeFilterSelect = document.getElementById('size-filter-select');
+        if (sizeFilterSelect) {
+            sizeFilterSelect.addEventListener('change', () => {
+                const params = new URLSearchParams(window.location.search);
+                if (sizeFilterSelect.value) params.set('size', sizeFilterSelect.value);
+                else params.delete('size');
+                window.location.search = params.toString();
+            });
+        }
 
-    window.changeQty = function(id, amount) {
-        const item = cart.find(item => item.id === id);
-        if (item) {
-            item.qty += amount;
-            if (item.qty <= 0) {
-                cart = cart.filter(item => item.id !== id);
+        // Cart drawer open/close
+        function openCart() {
+            cartDrawer?.classList.add('open');
+            cartBackdrop?.classList.add('open');
+        }
+        function closeCart() {
+            cartDrawer?.classList.remove('open');
+            cartBackdrop?.classList.remove('open');
+        }
+        cartOpenBtn?.addEventListener('click', openCart);
+        cartCloseBtn?.addEventListener('click', closeCart);
+        cartBackdrop?.addEventListener('click', closeCart);
+
+        function updateCartBadge(count) {
+            document.querySelectorAll('.cart-badge').forEach((badge) => {
+                badge.textContent = count;
+                badge.style.display = count > 0 ? 'flex' : 'none';
+            });
+        }
+
+        function renderCart(cart) {
+            currentCart = cart;
+            const langData = uiTranslations[currentLang] || uiTranslations.en;
+            const listEl = document.getElementById('cart-items-list');
+            const subEl = document.getElementById('cart-subtotal');
+            const discRow = document.getElementById('cart-discount-row');
+            const discEl = document.getElementById('cart-discount');
+            const delFeeEl = document.getElementById('cart-delivery-fee');
+            const delInfoEl = document.getElementById('cart-delivery-info');
+            const grandEl = document.getElementById('cart-grandtotal');
+            const warnEl = document.getElementById('cart-warnings');
+            const checkoutBtn = document.getElementById('cart-checkout-btn');
+            const couponStatus = document.getElementById('cart-coupon-status');
+
+            if (!listEl) return;
+            updateCartBadge(cart.item_count || 0);
+
+            if (warnEl) {
+                if (cart.warnings && cart.warnings.length) {
+                    warnEl.hidden = false;
+                    warnEl.innerHTML = cart.warnings.map((w) => `<div>⚠️ ${escapeHtml(w)}</div>`).join('');
+                } else {
+                    warnEl.hidden = true;
+                    warnEl.innerHTML = '';
+                }
             }
-            saveCart();
-        }
-    };
 
-    window.removeFromCart = function(id) {
-        cart = cart.filter(item => item.id !== id);
-        saveCart();
-    };
+            if (couponStatus) {
+                if (cart.coupon) {
+                    couponStatus.innerHTML = `Applied: <strong>${escapeHtml(cart.coupon.code)}</strong> (-${formatNumber(cart.coupon.discount_amount)} MMK) <button type="button" id="remove-coupon-btn" class="link-btn">Remove</button>`;
+                    document.getElementById('remove-coupon-btn')?.addEventListener('click', async () => {
+                        const res = await apiFetch('/api/v1/cart/coupon', { method: 'DELETE' });
+                        renderCart(res.data.cart);
+                    });
+                } else {
+                    couponStatus.textContent = '';
+                }
+            }
 
-    // Format numbers with commas (e.g. 10000 -> 10,000)
-    function formatNumber(num) {
-        return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-    }
+            if (!cart.items || cart.items.length === 0) {
+                listEl.innerHTML = `<div class="cart-empty-msg">${langData.cart_empty}</div>`;
+                if (subEl) subEl.textContent = '0 MMK';
+                if (discRow) discRow.hidden = true;
+                if (delFeeEl) delFeeEl.textContent = langData.wa_free;
+                if (delInfoEl) delInfoEl.textContent = '';
+                if (grandEl) grandEl.textContent = '0 MMK';
+                if (checkoutBtn) checkoutBtn.disabled = true;
+                return;
+            }
 
-    function renderCart() {
-        const cartItemsList = document.getElementById('cart-items-list');
-        const cartSubtotal = document.getElementById('cart-subtotal');
-        const cartGrandtotal = document.getElementById('cart-grandtotal');
-        const checkoutBtn = document.getElementById('cart-checkout-btn');
-        
-        if (!cartItemsList) return;
-
-        const langData = uiTranslations[currentLang];
-        if (!langData) return;
-
-        if (cart.length === 0) {
-            cartItemsList.innerHTML = `<div class="cart-empty-msg">${langData.cart_empty}</div>`;
-            if (cartSubtotal) cartSubtotal.textContent = "0 MMK";
-            if (cartGrandtotal) cartGrandtotal.textContent = "0 MMK";
-            if (checkoutBtn) checkoutBtn.disabled = true;
-            return;
-        }
-
-        if (checkoutBtn) checkoutBtn.disabled = false;
-        
-        let subtotal = 0;
-        cartItemsList.innerHTML = '';
-
-        cart.forEach(item => {
-            const itemTotal = item.price * item.qty;
-            subtotal += itemTotal;
-
-            const itemHtml = `
-                <div class="cart-item">
-                    <img src="${item.image}" alt="${item.name}" class="cart-item-img">
+            if (checkoutBtn) checkoutBtn.disabled = false;
+            listEl.innerHTML = cart.items.map((item) => `
+                <div class="cart-item" data-item-id="${item.id}">
+                    <img src="${escapeHtml(item.image_url || 'https://via.placeholder.com/70')}" alt="${escapeHtml(item.product_name)}" class="cart-item-img">
                     <div class="cart-item-info">
-                        <h4 class="cart-item-title">${item.name}</h4>
-                        <div class="cart-item-price">${formatNumber(item.price)} MMK</div>
+                        <h4 class="cart-item-title">${escapeHtml(item.product_name)}</h4>
+                        <div class="cart-item-variant">${escapeHtml(item.size)} / ${escapeHtml(item.color)}</div>
+                        <div class="cart-item-price">${formatNumber(item.unit_price)} MMK</div>
                         <div class="cart-item-actions">
                             <div class="qty-control">
-                                <button class="qty-btn" onclick="changeQty(${item.id}, -1)">-</button>
-                                <span class="qty-number">${item.qty}</span>
-                                <button class="qty-btn" onclick="changeQty(${item.id}, 1)">+</button>
+                                <button type="button" class="qty-btn js-qty-minus" data-item-id="${item.id}" data-qty="${item.quantity - 1}" aria-label="Decrease quantity">-</button>
+                                <span class="qty-number">${item.quantity}</span>
+                                <button type="button" class="qty-btn js-qty-plus" data-item-id="${item.id}" data-qty="${item.quantity + 1}" aria-label="Increase quantity">+</button>
                             </div>
-                            <button class="cart-item-remove" onclick="removeFromCart(${item.id})">${currentLang === 'my' ? 'ဖယ်ရှားမည်' : 'Remove'}</button>
+                            <button type="button" class="cart-item-remove js-remove-item" data-item-id="${item.id}">
+                                ${currentLang === 'my' ? 'ဖယ်ရှားမည်' : 'Remove'}
+                            </button>
                         </div>
                     </div>
                 </div>
-            `;
-            cartItemsList.insertAdjacentHTML('beforeend', itemHtml);
+            `).join('');
+
+            const sub = Number(cart.subtotal || 0);
+            const disc = Number(cart.discount_total || 0);
+            const ship = Number(cart.shipping_fee || 0);
+            const threshold = Number(cart.free_shipping_threshold || 100000);
+
+            if (subEl) subEl.textContent = `${formatNumber(sub)} MMK`;
+            if (discRow && discEl) {
+                discRow.hidden = disc <= 0;
+                discEl.textContent = `-${formatNumber(disc)} MMK`;
+            }
+            if (delFeeEl) {
+                if (ship <= 0) {
+                    delFeeEl.style.color = '#2ECC71';
+                    delFeeEl.textContent = langData.wa_free;
+                } else {
+                    delFeeEl.style.color = 'var(--text-charcoal)';
+                    delFeeEl.textContent = `${formatNumber(ship)} MMK`;
+                }
+            }
+            if (delInfoEl) {
+                if (sub - disc >= threshold) {
+                    delInfoEl.textContent = langData.free_delivery_success;
+                    delInfoEl.style.color = '#2ECC71';
+                } else {
+                    const diff = Math.max(0, threshold - (sub - disc));
+                    delInfoEl.textContent = langData.free_delivery_warning.replace('{num}', formatNumber(diff));
+                    delInfoEl.style.color = 'var(--accent-gold)';
+                }
+            }
+            if (grandEl) grandEl.textContent = `${formatNumber(cart.grand_total)} MMK`;
+        }
+
+        // Delegate cart item actions
+        document.getElementById('cart-items-list')?.addEventListener('click', async (e) => {
+            const btn = e.target.closest('button');
+            if (!btn) return;
+            const itemId = btn.dataset.itemId;
+            try {
+                if (btn.classList.contains('js-qty-minus') || btn.classList.contains('js-qty-plus')) {
+                    const qty = Number(btn.dataset.qty);
+                    const res = await apiFetch(`/api/v1/cart/items/${itemId}`, {
+                        method: qty <= 0 ? 'DELETE' : 'PATCH',
+                        body: qty <= 0 ? undefined : JSON.stringify({ quantity: qty }),
+                    });
+                    renderCart(res.data.cart);
+                } else if (btn.classList.contains('js-remove-item')) {
+                    const res = await apiFetch(`/api/v1/cart/items/${itemId}`, { method: 'DELETE' });
+                    renderCart(res.data.cart);
+                }
+            } catch (err) {
+                alert(err.message);
+            }
         });
 
-        // Delivery calculations (Free delivery for orders >= 100,000 MMK)
-        const DELIVERY_FREE_THRESHOLD = 100000;
-        const STANDARD_DELIVERY_FEE = 2000;
-        
-        const cartDeliveryFee = document.getElementById('cart-delivery-fee');
-        const cartDeliveryInfo = document.getElementById('cart-delivery-info');
-        
-        let deliveryFee = 0;
-        if (subtotal >= DELIVERY_FREE_THRESHOLD) {
-            deliveryFee = 0;
-            if (cartDeliveryFee) {
-                cartDeliveryFee.style.color = '#2ECC71';
-                cartDeliveryFee.textContent = langData.wa_free;
+        // Coupon submit
+        document.getElementById('cart-coupon-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const code = document.getElementById('cart-coupon-input')?.value.trim();
+            if (!code) return;
+            try {
+                const res = await apiFetch('/api/v1/cart/coupon', {
+                    method: 'POST',
+                    body: JSON.stringify({ code }),
+                });
+                renderCart(res.data.cart);
+            } catch (err) {
+                const cs = document.getElementById('cart-coupon-status');
+                if (cs) cs.innerHTML = `<span style="color:#E74C3C;">${escapeHtml(err.message)}</span>`;
             }
-            if (cartDeliveryInfo) {
-                cartDeliveryInfo.textContent = langData.free_delivery_success;
-                cartDeliveryInfo.style.color = '#2ECC71';
-            }
-        } else {
-            deliveryFee = STANDARD_DELIVERY_FEE;
-            if (cartDeliveryFee) {
-                cartDeliveryFee.style.color = 'var(--text-charcoal)';
-                cartDeliveryFee.textContent = formatNumber(STANDARD_DELIVERY_FEE) + ' MMK';
-            }
-            if (cartDeliveryInfo) {
-                const diff = DELIVERY_FREE_THRESHOLD - subtotal;
-                cartDeliveryInfo.textContent = langData.free_delivery_warning.replace('{num}', formatNumber(diff));
-                cartDeliveryInfo.style.color = 'var(--accent-gold)';
+        });
+
+        // Quick Add from product card
+        document.querySelectorAll('.js-quick-add').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const variantId = btn.dataset.variantId;
+                const productId = btn.dataset.productId;
+                if (!variantId && !productId) return;
+                btn.disabled = true;
+                try {
+                    const res = await apiFetch('/api/v1/cart/items', {
+                        method: 'POST',
+                        body: JSON.stringify({ variant_id: variantId ? Number(variantId) : null, product_id: Number(productId), quantity: 1 }),
+                    });
+                    renderCart(res.data.cart);
+                    openCart();
+                } catch (err) {
+                    alert(err.message);
+                } finally {
+                    btn.disabled = false;
+                }
+            });
+        });
+
+        // Quick View Modal
+        async function openQuickViewById(productId) {
+            try {
+                const res = await apiFetch(`/api/v1/products/${productId}`);
+                const p = res.data.product;
+                currentQuickProduct = p;
+
+                document.getElementById('modal-img').src = p.main_image_url || 'https://via.placeholder.com/400';
+                document.getElementById('modal-category').textContent = p.category?.name || '';
+                document.getElementById('modal-title').textContent = p.name;
+                document.getElementById('modal-description').textContent = p.description || p.short_description || '';
+
+                const thumbsBox = document.getElementById('modal-gallery-thumbs');
+                if (thumbsBox) {
+                    thumbsBox.innerHTML = (p.images || []).map((img) => `
+                        <button type="button" class="thumb-btn" data-url="${escapeHtml(img.url)}">
+                            <img src="${escapeHtml(img.url)}" alt="${escapeHtml(img.alt_text || p.name)}">
+                        </button>
+                    `).join('');
+                    thumbsBox.querySelectorAll('.thumb-btn').forEach((tb) => {
+                        tb.addEventListener('click', () => {
+                            document.getElementById('modal-img').src = tb.dataset.url;
+                        });
+                    });
+                }
+
+                const variantSelect = document.getElementById('modal-variant-select');
+                const variants = (p.variants || []).filter((v) => v.is_active);
+                variantSelect.innerHTML = variants.map((v) => `
+                    <option value="${v.id}" ${v.available_qty <= 0 ? 'disabled' : ''}>
+                        ${escapeHtml(v.size)} / ${escapeHtml(v.color)} — ${formatNumber(v.price)} MMK (${v.available_qty > 0 ? v.available_qty + ' in stock' : 'Sold out'})
+                    </option>
+                `).join('');
+
+                function updateModalVariantUI() {
+                    const selected = variants.find((v) => String(v.id) === variantSelect.value) || variants[0];
+                    const statusEl = document.getElementById('modal-status');
+                    const addBtn = document.getElementById('modal-add-to-cart-btn');
+                    const priceEl = document.getElementById('modal-price');
+                    if (!selected) {
+                        statusEl.className = 'modal-status-badge sold-out';
+                        statusEl.textContent = 'Out of Stock';
+                        addBtn.disabled = true;
+                        return;
+                    }
+                    priceEl.textContent = `${formatNumber(selected.price)} MMK`;
+                    statusEl.className = 'modal-status-badge';
+                    if (selected.available_qty <= 0) {
+                        statusEl.classList.add('sold-out');
+                        statusEl.textContent = 'Sold Out';
+                        addBtn.disabled = true;
+                    } else if (selected.available_qty <= 3) {
+                        statusEl.classList.add('low-stock');
+                        statusEl.textContent = `Only ${selected.available_qty} Left`;
+                        addBtn.disabled = false;
+                    } else {
+                        statusEl.classList.add('in-stock');
+                        statusEl.textContent = 'In Stock';
+                        addBtn.disabled = false;
+                    }
+                }
+                variantSelect.onchange = updateModalVariantUI;
+                updateModalVariantUI();
+
+                const revSummary = document.getElementById('modal-reviews-summary');
+                if (revSummary) {
+                    revSummary.textContent = p.review_count > 0
+                        ? `⭐ ${p.rating_avg} / 5 (${p.review_count} verified store reviews)`
+                        : '⭐ No reviews yet';
+                }
+
+                quickViewModal.showModal();
+            } catch (err) {
+                alert(err.message);
             }
         }
 
-        const grandtotal = subtotal + deliveryFee;
-        if (cartSubtotal) cartSubtotal.textContent = formatNumber(subtotal) + " MMK";
-        if (cartGrandtotal) cartGrandtotal.textContent = formatNumber(grandtotal) + " MMK";
-    }
+        document.querySelectorAll('.js-open-quickview').forEach((el) => {
+            el.addEventListener('click', () => openQuickViewById(el.dataset.productId));
+        });
+        quickViewCloseBtn?.addEventListener('click', () => quickViewModal?.close());
 
-    // --- VIBER CHECKOUT COMPILER ---
-    window.checkoutViber = function() {
-        if (cart.length === 0) return;
-
-        const langData = uiTranslations[currentLang];
-        let message = langData.wa_mingalabar;
-        message += langData.wa_order_details;
-        
-        let subtotal = 0;
-        cart.forEach((item, index) => {
-            const itemTotal = item.price * item.qty;
-            subtotal += itemTotal;
-            message += `${index + 1}. ${item.name}\n${langData.wa_quantity}${item.qty}\n${langData.wa_price}${formatNumber(item.price)} MMK\n${langData.wa_subtotal}${formatNumber(itemTotal)} MMK\n\n`;
+        document.getElementById('modal-add-to-cart-btn')?.addEventListener('click', async () => {
+            const variantId = document.getElementById('modal-variant-select')?.value;
+            if (!variantId) return;
+            try {
+                const res = await apiFetch('/api/v1/cart/items', {
+                    method: 'POST',
+                    body: JSON.stringify({ variant_id: Number(variantId), quantity: 1 }),
+                });
+                quickViewModal?.close();
+                renderCart(res.data.cart);
+                openCart();
+            } catch (err) {
+                alert(err.message);
+            }
         });
 
-        const deliveryFee = subtotal >= 100000 ? 0 : 2000;
-        const grandTotal = subtotal + deliveryFee;
+        document.getElementById('modal-wishlist-btn')?.addEventListener('click', async () => {
+            if (!currentQuickProduct) return;
+            const variantId = document.getElementById('modal-variant-select')?.value;
+            try {
+                await apiFetch('/api/v1/wishlist/items', {
+                    method: 'POST',
+                    body: JSON.stringify({ product_id: currentQuickProduct.id, variant_id: variantId ? Number(variantId) : null }),
+                });
+                alert('Added to your wishlist!');
+            } catch (err) {
+                if (err.message.toLowerCase().includes('authentication')) {
+                    window.location.href = '/account/';
+                } else {
+                    alert(err.message);
+                }
+            }
+        });
 
-        message += `${langData.wa_sub}${formatNumber(subtotal)} MMK\n`;
-        message += `${langData.wa_del}${deliveryFee === 0 ? langData.wa_free : formatNumber(deliveryFee) + ' MMK'}\n`;
-        message += `${langData.wa_grand}${formatNumber(grandTotal)} MMK\n\n`;
-        message += langData.wa_thanks;
+        // Search autocomplete
+        const searchInput = document.getElementById('search-input');
+        const autoBox = document.getElementById('search-autocomplete');
+        let autoTimer = null;
+        searchInput?.addEventListener('input', () => {
+            clearTimeout(autoTimer);
+            const q = searchInput.value.trim();
+            if (q.length < 2) {
+                if (autoBox) autoBox.hidden = true;
+                return;
+            }
+            autoTimer = setTimeout(async () => {
+                try {
+                    const res = await apiFetch(`/api/v1/search/autocomplete?q=${encodeURIComponent(q)}`);
+                    const list = res.data.suggestions || [];
+                    if (!list.length) {
+                        autoBox.hidden = true;
+                        return;
+                    }
+                    autoBox.innerHTML = list.map((s) => `
+                        <button type="button" class="autocomplete-item" data-id="${s.id}">
+                            <span>${escapeHtml(s.name)}</span>
+                            <span style="color:var(--primary-maroon);font-weight:700;">${formatNumber(s.price)} MMK</span>
+                        </button>
+                    `).join('');
+                    autoBox.hidden = false;
+                    autoBox.querySelectorAll('.autocomplete-item').forEach((item) => {
+                        item.addEventListener('click', () => {
+                            autoBox.hidden = true;
+                            openQuickViewById(item.dataset.id);
+                        });
+                    });
+                } catch (_) {
+                    autoBox.hidden = true;
+                }
+            }, 220);
+        });
 
-        // Copy order details to clipboard since Viber doesn't support pre-filled URL parameters
-        navigator.clipboard.writeText(message).then(() => {
-            const alertMsg = currentLang === 'my' 
-                ? "🛍️ မှာယူမှုအသေးစိတ်ကို copy ကူးယူပြီးပါပြီ။\n\nViber သို့ ကူးပြောင်းနေပါသည်... စာတိုရိုက်သည့်နေရာတွင် paste (ဖိပြီးထည့်ခြင်း) ပြုလုပ်၍ ပေးပို့မှာယူနိုင်ပါပြီခင်ဗျာ!" 
-                : "🛍️ Order summary copied to your clipboard!\n\nOpening Viber chat... Please paste (Ctrl+V) the order details in the chat to place your order!";
-            alert(alertMsg);
-            
-            // Clear cart
-            localStorage.removeItem('555_shop_cart');
-            cart = [];
-            saveCart();
+        // Checkout flow
+        async function openCheckoutDialog() {
+            if (!currentCart || !currentCart.items || !currentCart.items.length) return;
+            document.getElementById('checkout-step-form').hidden = false;
+            document.getElementById('checkout-step-payment').hidden = true;
+            document.getElementById('checkout-error-msg').hidden = true;
+
+            // Load zones & saved addresses if signed in
+            try {
+                const zRes = await apiFetch('/api/v1/shipping/zones');
+                const dl = document.getElementById('township-datalist');
+                if (dl) {
+                    dl.innerHTML = (zRes.data.zones || []).map((z) => `<option value="${escapeHtml(z.township)}">${escapeHtml(z.township)} (${escapeHtml(z.city)} - ${formatNumber(z.base_fee)} MMK)</option>`).join('');
+                }
+            } catch (_) {}
+
+            try {
+                const meRes = await apiFetch('/api/v1/auth/me');
+                const user = meRes.data.user;
+                document.getElementById('co-name').value ||= user.full_name || '';
+                document.getElementById('co-phone').value ||= user.phone || '';
+                document.getElementById('co-email').value ||= user.email || '';
+
+                const addrRes = await apiFetch('/api/v1/addresses');
+                const addrs = addrRes.data.addresses || [];
+                const savedBar = document.getElementById('checkout-saved-addresses');
+                const addrSel = document.getElementById('checkout-address-select');
+                if (addrs.length && savedBar && addrSel) {
+                    savedBar.hidden = false;
+                    addrSel.innerHTML = `<option value="">-- Enter new address --</option>` + addrs.map((a) =>
+                        `<option value="${a.id}" ${a.is_default ? 'selected' : ''}>${escapeHtml(a.label)}: ${escapeHtml(a.recipient_name)} - ${escapeHtml(a.township)}, ${escapeHtml(a.city)}</option>`
+                    ).join('');
+                    const applyAddr = () => {
+                        const sel = addrs.find((a) => String(a.id) === addrSel.value);
+                        if (sel) {
+                            document.getElementById('co-name').value = sel.recipient_name;
+                            document.getElementById('co-phone').value = sel.phone;
+                            document.getElementById('co-township').value = sel.township;
+                            document.getElementById('co-city').value = sel.city;
+                            document.getElementById('co-address').value = sel.address_line1;
+                        }
+                    };
+                    addrSel.onchange = applyAddr;
+                    applyAddr();
+                }
+            } catch (_) {}
+
+            const summaryBox = document.getElementById('checkout-summary-box');
+            if (summaryBox) {
+                summaryBox.innerHTML = `
+                    <div><strong>Items (${currentCart.item_count}):</strong> ${formatNumber(currentCart.subtotal)} MMK</div>
+                    <div><strong>Delivery Estimate:</strong> ${Number(currentCart.shipping_fee) <= 0 ? 'FREE' : formatNumber(currentCart.shipping_fee) + ' MMK'}</div>
+                    <div style="font-size:1.1rem;color:var(--primary-maroon);font-weight:700;margin-top:4px;">Total: ${formatNumber(currentCart.grand_total)} MMK</div>
+                `;
+            }
             closeCart();
-
-            // Open Viber
-            window.location.href = 'viber://chat?number=%2B9595108541';
-        }).catch(err => {
-            console.error("Clipboard copy failed: ", err);
-            // Graceful fallback to Viber directly if clipboard block occurs
-            window.location.href = 'viber://chat?number=%2B9595108541';
-        });
-    };
-
-    // --- PRODUCT QUICK VIEW MODAL LOGIC ---
-    window.openQuickView = function(id, name, price, image, description, categoryName, stockCount) {
-        const modalImg = document.getElementById('modal-img');
-        const modalTitle = document.getElementById('modal-title');
-        const modalCategory = document.getElementById('modal-category');
-        const modalPrice = document.getElementById('modal-price');
-        const modalDesc = document.getElementById('modal-description');
-        const modalStatus = document.getElementById('modal-status');
-        const modalAddToCartBtn = document.getElementById('modal-add-to-cart-btn');
-        
-        if (!quickViewModal) return;
-
-        const langData = uiTranslations[currentLang];
-        if (!langData) return;
-
-        // Set content
-        if (modalImg) modalImg.src = image;
-        if (modalTitle) modalTitle.textContent = name;
-        
-        // Translate dynamic DB category
-        if (modalCategory) {
-            if (currentLang === 'my' && categoryName.toLowerCase() === 'mhendi') {
-                modalCategory.textContent = langData.mhendi;
-            } else {
-                modalCategory.textContent = categoryName;
-            }
-        }
-        
-        if (modalPrice) modalPrice.textContent = formatNumber(price) + " MMK";
-        if (modalDesc) modalDesc.textContent = description || "No detailed description is available for this product yet.";
-
-        // Manage Stock Status Badge
-        const stockNum = parseInt(stockCount);
-        if (modalStatus) {
-            modalStatus.className = 'modal-status-badge';
-            if (stockNum <= 0) {
-                modalStatus.classList.add('sold-out');
-                modalStatus.textContent = langData.soldout;
-                if (modalAddToCartBtn) modalAddToCartBtn.disabled = true;
-            } else if (stockNum <= 3) {
-                modalStatus.classList.add('low-stock');
-                modalStatus.textContent = langData.lowstock_count.replace('{num}', stockNum);
-                if (modalAddToCartBtn) modalAddToCartBtn.disabled = false;
-            } else {
-                modalStatus.classList.add('in-stock');
-                modalStatus.textContent = langData.instock;
-                if (modalAddToCartBtn) modalAddToCartBtn.disabled = false;
-            }
+            checkoutModal.showModal();
         }
 
-        // Configure Add to Cart Button on Modal
-        if (modalAddToCartBtn) {
-            modalAddToCartBtn.onclick = function() {
-                addToCart(id, name, price, image);
-                closeQuickView();
+        document.getElementById('cart-checkout-btn')?.addEventListener('click', openCheckoutDialog);
+        checkoutCloseBtn?.addEventListener('click', () => checkoutModal?.close());
+
+        document.getElementById('checkout-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errBox = document.getElementById('checkout-error-msg');
+            const submitBtn = document.getElementById('place-order-submit-btn');
+            errBox.hidden = true;
+            submitBtn.disabled = true;
+
+            const fd = new FormData(e.target);
+            const payload = {
+                customer_name: fd.get('customer_name'),
+                customer_phone: fd.get('customer_phone'),
+                customer_email: fd.get('customer_email'),
+                payment_method: fd.get('payment_method'),
+                customer_notes: fd.get('customer_notes'),
+                idempotency_key: 'web-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                shipping_address: {
+                    recipient_name: fd.get('customer_name'),
+                    phone: fd.get('customer_phone'),
+                    township: fd.get('township'),
+                    city: fd.get('city'),
+                    address_line1: fd.get('address_line1'),
+                },
             };
+
+            try {
+                const res = await apiFetch('/api/v1/checkout/place-order', {
+                    method: 'POST',
+                    body: JSON.stringify(payload),
+                });
+                const order = res.data.order;
+                activeOrderForPayment = order;
+
+                // Refresh cart (now cleared by backend)
+                const cRes = await apiFetch('/api/v1/cart');
+                renderCart(cRes.data.cart);
+
+                document.getElementById('checkout-step-form').hidden = true;
+                document.getElementById('checkout-step-payment').hidden = false;
+                document.getElementById('order-placed-banner').innerHTML = `
+                    <p><strong>Order Number:</strong> #${escapeHtml(order.order_number)}</p>
+                    <p><strong>Status:</strong> ${escapeHtml(order.order_status)} | <strong>Total:</strong> ${formatNumber(order.grand_total)} MMK</p>
+                `;
+
+                const trackLink = document.getElementById('track-created-order-link');
+                if (trackLink) trackLink.href = `/orders/track/?order=${encodeURIComponent(order.order_number)}`;
+
+                const viberNum = document.body.dataset.viberNumber || '+9595108541';
+                const viberLink = document.getElementById('viber-chat-order-link');
+                if (viberLink) viberLink.href = `viber://chat?number=${encodeURIComponent(viberNum)}`;
+
+                const kbzBox = document.getElementById('kbzpay-instructions-box');
+                if (order.payment_method === 'KBZPAY' && kbzBox) {
+                    kbzBox.hidden = false;
+                    if (!storeSettings) {
+                        const sRes = await apiFetch('/api/v1/settings');
+                        storeSettings = sRes.data.settings;
+                    }
+                    document.getElementById('kbzpay-acct-name').textContent = storeSettings.kbzpay_account_name || '';
+                    document.getElementById('kbzpay-acct-num').textContent = storeSettings.kbzpay_account_number || '';
+                    document.getElementById('kbzpay-amount-due').textContent = `${formatNumber(order.grand_total)} MMK`;
+                    document.getElementById('kbzpay-instructions-text').textContent = storeSettings.kbzpay_instructions || '';
+                    document.getElementById('kp-amount').value = Math.round(Number(order.grand_total));
+                    const qrContainer = document.getElementById('kbzpay-qr-container');
+                    qrContainer.innerHTML = storeSettings.kbzpay_qr_image_url
+                        ? `<img src="${escapeHtml(storeSettings.kbzpay_qr_image_url)}" alt="Store KBZPay QR Code" class="kbzpay-qr-img">`
+                        : `<div class="kbzpay-qr-placeholder">KBZPay QR not uploaded yet.<br>Transfer to <strong>${escapeHtml(storeSettings.kbzpay_account_number)}</strong></div>`;
+                } else if (kbzBox) {
+                    kbzBox.hidden = true;
+                }
+            } catch (err) {
+                errBox.textContent = err.message;
+                errBox.hidden = false;
+            } finally {
+                submitBtn.disabled = false;
+            }
+        });
+
+        // KBZPay proof submission
+        document.getElementById('kbzpay-proof-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!activeOrderForPayment) return;
+            const statusBanner = document.getElementById('kp-status-msg');
+            const btn = document.getElementById('kp-submit-btn');
+            btn.disabled = true;
+            statusBanner.hidden = true;
+
+            const fd = new FormData(e.target);
+            fd.append('customer_phone', activeOrderForPayment.customer_phone);
+
+            try {
+                await apiFetch(`/api/v1/payments/${encodeURIComponent(activeOrderForPayment.order_number)}/submit`, {
+                    method: 'POST',
+                    body: fd,
+                });
+                statusBanner.className = 'form-status-banner success';
+                statusBanner.textContent = 'Payment proof submitted! Our shop manager will verify receipt and confirm your order shortly.';
+                statusBanner.hidden = false;
+            } catch (err) {
+                statusBanner.className = 'form-status-banner error';
+                statusBanner.textContent = err.message;
+                statusBanner.hidden = false;
+            } finally {
+                btn.disabled = false;
+            }
+        });
+
+        // Initial boot: migrate any legacy localStorage cart items once, load server cart & settings
+        async function bootstrap() {
+            applyTranslations();
+            try {
+                const legacyRaw = localStorage.getItem('555_shop_cart');
+                if (legacyRaw) {
+                    const legacyItems = JSON.parse(legacyRaw);
+                    if (Array.isArray(legacyItems)) {
+                        for (const item of legacyItems) {
+                            if (item.id && item.qty > 0) {
+                                await apiFetch('/api/v1/cart/items', {
+                                    method: 'POST',
+                                    body: JSON.stringify({ product_id: Number(item.id), quantity: Number(item.qty) }),
+                                }).catch(() => {});
+                            }
+                        }
+                    }
+                    localStorage.removeItem('555_shop_cart');
+                }
+                const [cartRes, settingsRes] = await Promise.all([
+                    apiFetch('/api/v1/cart'),
+                    apiFetch('/api/v1/settings'),
+                ]);
+                storeSettings = settingsRes.data.settings;
+                renderCart(cartRes.data.cart);
+            } catch (err) {
+                console.error('Storefront init error:', err);
+            }
         }
 
-        // Open Modal
-        quickViewModal.classList.add('open');
-    };
-
-    // Initial translation run
-    applyTranslations();
-});
+        bootstrap();
+    });
+})();

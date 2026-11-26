@@ -1,0 +1,161 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Account | {{ store_settings.store_name }}</title>
+    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
+</head>
+<body>
+    <header class="navbar">
+        <a href="{% url 'shop:product_list' %}" class="logo-container">
+            <span class="logo-emoji">✨</span>
+            <div class="logo-text">
+                <span class="brand-name">555 Store</span>
+                <span class="brand-tagline">Indian Fashion &amp; Essentials</span>
+            </div>
+        </a>
+        <div class="nav-actions">
+            <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Shop</a>
+            <a href="{% url 'shop:order_track' %}" class="nav-link-pill">📦 Track Order</a>
+            {% if is_manager %}
+                <a href="{% url 'shop:manager_dashboard' %}" class="nav-link-pill nav-link-manager">⚙️ Manager</a>
+            {% endif %}
+        </div>
+    </header>
+
+    <main class="subpage-container">
+        <!-- Auth Panels (shown when not signed in) -->
+        <section id="auth-section" class="auth-grid" hidden>
+            <div class="subpage-card">
+                <h2>Sign In</h2>
+                <form id="login-form" class="store-form" novalidate>
+                    <div class="field-group">
+                        <label for="login-email" class="field-label">Email</label>
+                        <input id="login-email" name="email" type="email" class="store-input" autocomplete="username" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="login-password" class="field-label">Password</label>
+                        <input id="login-password" name="password" type="password" class="store-input" autocomplete="current-password" required>
+                    </div>
+                    <div id="login-error" class="form-error-banner" role="alert" aria-live="polite" hidden></div>
+                    <button type="submit" class="btn btn-primary">Sign In</button>
+                </form>
+            </div>
+
+            <div class="subpage-card">
+                <h2>Create Customer Account</h2>
+                <form id="register-form" class="store-form" novalidate>
+                    <div class="field-group">
+                        <label for="reg-name" class="field-label">Full Name</label>
+                        <input id="reg-name" name="full_name" type="text" class="store-input" autocomplete="name" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-email" class="field-label">Email</label>
+                        <input id="reg-email" name="email" type="email" class="store-input" autocomplete="email" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-phone" class="field-label">Phone Number</label>
+                        <input id="reg-phone" name="phone" type="tel" class="store-input" autocomplete="tel" placeholder="09..." required>
+                    </div>
+                    <div class="field-group">
+                        <label for="reg-password" class="field-label">Password (min 8 chars)</label>
+                        <input id="reg-password" name="password" type="password" class="store-input" autocomplete="new-password" minlength="8" required>
+                    </div>
+                    <div id="register-error" class="form-error-banner" role="alert" aria-live="polite" hidden></div>
+                    <button type="submit" class="btn btn-accent">Create Account</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Authenticated Customer Dashboard -->
+        <section id="account-section" hidden>
+            <div class="account-header-bar">
+                <div>
+                    <h1 id="acct-welcome">My Account</h1>
+                    <p id="acct-email-line" class="muted-text"></p>
+                </div>
+                <button type="button" id="logout-btn" class="btn btn-outline" style="flex:0 0 auto;">Sign Out</button>
+            </div>
+
+            <div class="tab-strip" role="tablist">
+                <button type="button" class="tab-btn active" data-tab="orders">📦 My Orders</button>
+                <button type="button" class="tab-btn" data-tab="wishlist">❤️ Wishlist</button>
+                <button type="button" class="tab-btn" data-tab="addresses">📍 Addresses</button>
+                <button type="button" class="tab-btn" data-tab="profile">👤 Profile</button>
+                <button type="button" class="tab-btn" data-tab="notifications">🔔 Alerts</button>
+            </div>
+
+            <div id="tab-orders" class="subpage-card tab-panel"></div>
+            <div id="tab-wishlist" class="subpage-card tab-panel" hidden></div>
+            <div id="tab-addresses" class="subpage-card tab-panel" hidden>
+                <div id="addresses-list"></div>
+                <hr style="margin: 20px 0; border-color: var(--border-color);">
+                <h3>Add New Address</h3>
+                <form id="address-form" class="store-form">
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="addr-label" class="field-label">Label</label>
+                            <input id="addr-label" name="label" type="text" class="store-input" value="Home" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="addr-recipient" class="field-label">Recipient Name *</label>
+                            <input id="addr-recipient" name="recipient_name" type="text" class="store-input" autocomplete="name" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="addr-phone" class="field-label">Phone *</label>
+                            <input id="addr-phone" name="phone" type="tel" class="store-input" autocomplete="tel" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="addr-township" class="field-label">Township</label>
+                            <input id="addr-township" name="township" type="text" class="store-input" placeholder="e.g. Sanchaung">
+                        </div>
+                        <div class="field-group">
+                            <label for="addr-city" class="field-label">City *</label>
+                            <input id="addr-city" name="city" type="text" class="store-input" value="Yangon" required>
+                        </div>
+                        <div class="field-group">
+                            <label for="addr-line1" class="field-label">Street Address *</label>
+                            <input id="addr-line1" name="address_line1" type="text" class="store-input" autocomplete="street-address" required>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">Save Address</button>
+                </form>
+            </div>
+
+            <div id="tab-profile" class="subpage-card tab-panel" hidden>
+                <form id="profile-form" class="store-form">
+                    <div class="form-grid-2">
+                        <div class="field-group">
+                            <label for="prof-first" class="field-label">First Name</label>
+                            <input id="prof-first" name="first_name" type="text" class="store-input">
+                        </div>
+                        <div class="field-group">
+                            <label for="prof-last" class="field-label">Last Name</label>
+                            <input id="prof-last" name="last_name" type="text" class="store-input">
+                        </div>
+                        <div class="field-group">
+                            <label for="prof-phone" class="field-label">Phone</label>
+                            <input id="prof-phone" name="phone" type="tel" class="store-input">
+                        </div>
+                        <div class="field-group">
+                            <label for="prof-lang" class="field-label">Language</label>
+                            <select id="prof-lang" name="preferred_language" class="store-input">
+                                <option value="en">English</option>
+                                <option value="my">မြန်မာ (Burmese)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div id="profile-status" class="form-status-banner" aria-live="polite" hidden></div>
+                    <button type="submit" class="btn btn-primary">Update Profile</button>
+                </form>
+            </div>
+
+            <div id="tab-notifications" class="subpage-card tab-panel" hidden></div>
+        </section>
+    </main>
+
+    <script src="{% static 'shop/js/account.js' %}"></script>
+</body>
+</html>

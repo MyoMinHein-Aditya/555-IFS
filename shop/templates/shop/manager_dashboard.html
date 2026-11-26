@@ -1,0 +1,195 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manager Operations Dashboard | {{ store_settings.store_name }}</title>
+    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
+</head>
+<body data-initial-order="{{ initial_order }}">
+    <header class="navbar">
+        <a href="{% url 'shop:product_list' %}" class="logo-container">
+            <span class="logo-emoji">✨</span>
+            <div class="logo-text">
+                <span class="brand-name">555 Manager</span>
+                <span class="brand-tagline">Operations &amp; Verification</span>
+            </div>
+        </a>
+        <div class="nav-actions">
+            <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Storefront</a>
+            <a href="/admin/" class="nav-link-pill">🔧 Django Admin</a>
+        </div>
+    </header>
+
+    <main class="manager-container">
+        {% if not is_manager %}
+            <div class="subpage-card" style="max-width: 480px; margin: 30px auto;">
+                <h1>Manager Sign In</h1>
+                <p class="muted-text">Sign in with an authorized manager or staff account to verify KBZPay payments, pack orders, and book Ninja Van shipments.</p>
+                <form id="mgr-login-form" class="store-form" style="margin-top: 15px;">
+                    <div class="field-group">
+                        <label for="mgr-email" class="field-label">Username or Email</label>
+                        <input id="mgr-email" name="email" type="text" class="store-input" autocomplete="username" required>
+                    </div>
+                    <div class="field-group">
+                        <label for="mgr-pass" class="field-label">Password</label>
+                        <input id="mgr-pass" name="password" type="password" class="store-input" autocomplete="current-password" required>
+                    </div>
+                    <div id="mgr-login-error" class="form-error-banner" role="alert" hidden></div>
+                    <button type="submit" class="btn btn-primary">Sign In to Dashboard</button>
+                </form>
+            </div>
+        {% else %}
+            <!-- Live KPI Cards -->
+            <section id="mgr-kpi-grid" class="kpi-grid" aria-label="Store metrics"></section>
+
+            <!-- Top-Level Module Switcher -->
+            <nav class="tab-strip" aria-label="Manager sections">
+                <button type="button" class="tab-btn active" data-section="orders">📦 Orders &amp; Payments</button>
+                <button type="button" class="tab-btn" data-section="inventory">📊 Catalog &amp; Inventory</button>
+                <button type="button" class="tab-btn" data-section="returns">↩️ Returns &amp; Refunds</button>
+                <button type="button" class="tab-btn" data-section="settings">💳 KBZPay &amp; Settings</button>
+                <button type="button" class="tab-btn" data-section="logs">🔔 Viber &amp; Audit Logs</button>
+            </nav>
+
+            <!-- ORDERS SECTION -->
+            <section id="sec-orders" class="mgr-section">
+                <div class="order-tabs-scroll" id="mgr-order-tabs">
+                    <button type="button" class="order-filter-pill active" data-tab="all">All Orders</button>
+                    <button type="button" class="order-filter-pill" data-tab="new">New Orders</button>
+                    <button type="button" class="order-filter-pill" data-tab="awaiting_payment">Awaiting Payment</button>
+                    <button type="button" class="order-filter-pill" data-tab="payment_verification">Payment Verification</button>
+                    <button type="button" class="order-filter-pill" data-tab="paid">Paid</button>
+                    <button type="button" class="order-filter-pill" data-tab="processing">Processing</button>
+                    <button type="button" class="order-filter-pill" data-tab="ready_to_pack">Ready to Pack</button>
+                    <button type="button" class="order-filter-pill" data-tab="packed">Packed</button>
+                    <button type="button" class="order-filter-pill" data-tab="shipped">Shipped</button>
+                    <button type="button" class="order-filter-pill" data-tab="delivered">Delivered</button>
+                    <button type="button" class="order-filter-pill" data-tab="cancelled">Cancelled</button>
+                    <button type="button" class="order-filter-pill" data-tab="returns">Returns</button>
+                </div>
+
+                <div class="mgr-search-row">
+                    <input type="search" id="mgr-order-search" class="store-input" placeholder="Search Order #, Customer Name, or Phone...">
+                    <button type="button" id="mgr-order-search-btn" class="btn btn-primary" style="flex: 0 0 auto;">Search</button>
+                </div>
+
+                <div tabindex="0" role="region" aria-label="Orders list" class="table-wrapper">
+                    <table class="mgr-table" id="mgr-orders-table">
+                        <thead>
+                            <tr>
+                                <th>Order #</th>
+                                <th>Customer</th>
+                                <th>Total</th>
+                                <th>Payment</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="mgr-orders-tbody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- INVENTORY SECTION -->
+            <section id="sec-inventory" class="mgr-section" hidden>
+                <div class="subpage-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+                        <h2>Variant Inventory &amp; Stock Control</h2>
+                        <button type="button" id="mgr-low-stock-btn" class="btn btn-outline" style="flex:0 0 auto;">Show Low Stock Only</button>
+                    </div>
+                    <div tabindex="0" role="region" aria-label="Inventory table" class="table-wrapper">
+                        <table class="mgr-table" id="mgr-inventory-table">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Product / Variant</th>
+                                    <th>Available</th>
+                                    <th>Reserved</th>
+                                    <th>Sold</th>
+                                    <th>Adjust</th>
+                                </tr>
+                            </thead>
+                            <tbody id="mgr-inventory-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- RETURNS & REFUNDS SECTION -->
+            <section id="sec-returns" class="mgr-section" hidden>
+                <div class="subpage-card">
+                    <h2>Return &amp; Exchange Requests</h2>
+                    <div id="mgr-returns-list"></div>
+                </div>
+            </section>
+
+            <!-- SETTINGS SECTION -->
+            <section id="sec-settings" class="mgr-section" hidden>
+                <div class="subpage-card">
+                    <h2>KBZPay &amp; Store Configuration</h2>
+                    <form id="mgr-settings-form" class="store-form" style="margin-top: 15px;">
+                        <div class="form-grid-2">
+                            <div class="field-group">
+                                <label for="set-kp-name" class="field-label">KBZPay Account Name</label>
+                                <input id="set-kp-name" name="kbzpay_account_name" type="text" class="store-input">
+                            </div>
+                            <div class="field-group">
+                                <label for="set-kp-num" class="field-label">KBZPay Account / Phone</label>
+                                <input id="set-kp-num" name="kbzpay_account_number" type="text" class="store-input">
+                            </div>
+                            <div class="field-group">
+                                <label for="set-free-ship" class="field-label">Free Shipping Threshold (MMK)</label>
+                                <input id="set-free-ship" name="free_shipping_threshold" type="text" inputmode="numeric" class="store-input">
+                            </div>
+                            <div class="field-group">
+                                <label for="set-ship-fee" class="field-label">Default Shipping Fee (MMK)</label>
+                                <input id="set-ship-fee" name="default_shipping_fee" type="text" inputmode="numeric" class="store-input">
+                            </div>
+                            <div class="field-group">
+                                <label for="set-nv-mode" class="field-label">Ninja Van Mode</label>
+                                <select id="set-nv-mode" name="ninjavan_mode" class="store-input">
+                                    <option value="MANUAL">MANUAL (Enter Tracking ID)</option>
+                                    <option value="API">API (Requires Production Credentials)</option>
+                                </select>
+                            </div>
+                            <div class="field-group">
+                                <label for="set-kp-qr" class="field-label">Upload New KBZPay QR Image</label>
+                                <input id="set-kp-qr" name="kbzpay_qr_image" type="file" accept=".jpg,.jpeg,.png,.webp" class="store-input">
+                            </div>
+                        </div>
+                        <div class="field-group">
+                            <label for="set-kp-inst" class="field-label">KBZPay Payment Instructions</label>
+                            <textarea id="set-kp-inst" name="kbzpay_instructions" class="store-input" rows="3"></textarea>
+                        </div>
+                        <div id="mgr-settings-status" class="form-status-banner" aria-live="polite" hidden></div>
+                        <button type="submit" class="btn btn-primary">Save Settings</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- LOGS SECTION -->
+            <section id="sec-logs" class="mgr-section" hidden>
+                <div class="subpage-card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:15px;">
+                        <h2>Viber &amp; Customer Notification Delivery Logs</h2>
+                        <button type="button" id="mgr-retry-viber-btn" class="btn btn-accent" style="flex:0 0 auto;">Retry Failed Viber Alerts</button>
+                    </div>
+                    <div id="mgr-notif-logs"></div>
+                </div>
+            </section>
+        {% endif %}
+    </main>
+
+    <!-- Mobile-Friendly Order Management <dialog> -->
+    <dialog id="mgr-order-dialog" class="store-dialog checkout-dialog" closedby="any" aria-labelledby="mgr-od-title">
+        <div class="modal-content checkout-content">
+            <button type="button" id="mgr-od-close" class="modal-close-btn" aria-label="Close order details">&times;</button>
+            <div id="mgr-od-body" class="checkout-pane"></div>
+        </div>
+    </dialog>
+
+    <script src="{% static 'shop/js/manager.js' %}"></script>
+</body>
+</html>
