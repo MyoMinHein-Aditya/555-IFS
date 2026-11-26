@@ -6,8 +6,323 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Manager Operations Dashboard | {{ store_settings.store_name }}</title>
     <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
+    <style>
+        :root {
+            --deep-burgundy: #5C1A24;
+            --dark-wine: #2D1A1F;
+            --warm-ivory: #F5EDE6;
+            --dusty-rose: #D9A0A7;
+            --accent-gold: #B89A63;
+        }
+
+        body.manager-page {
+            background-color: var(--warm-ivory);
+            color: var(--dark-wine);
+        }
+
+        .manager-page .navbar {
+            background: rgba(245, 237, 230, 0.96);
+            border-bottom: 2px solid var(--accent-gold);
+        }
+
+        .manager-page .brand-name {
+            color: var(--deep-burgundy);
+        }
+
+        .manager-page .brand-tagline {
+            color: var(--accent-gold);
+        }
+
+        .manager-page .nav-link-pill {
+            color: var(--deep-burgundy);
+            background: var(--warm-ivory);
+            border-color: var(--accent-gold);
+        }
+
+        .manager-page .nav-link-pill:hover {
+            background: var(--deep-burgundy);
+            color: var(--warm-ivory);
+            border-color: var(--deep-burgundy);
+        }
+
+        .manager-page .tab-btn {
+            color: var(--dark-wine);
+            border-color: var(--accent-gold);
+        }
+
+        .manager-page .tab-btn.active {
+            background: var(--deep-burgundy);
+            color: var(--warm-ivory);
+            border-color: var(--deep-burgundy);
+        }
+
+        .manager-page .tab-btn:focus-visible,
+        .manager-page .order-filter-pill:focus-visible,
+        .manager-page .btn:focus-visible {
+            outline: 3px solid var(--accent-gold);
+            outline-offset: 2px;
+        }
+
+        .manager-page .kpi-card {
+            border-color: var(--accent-gold);
+            border-left: 4px solid var(--deep-burgundy);
+        }
+
+        .manager-page .kpi-card strong {
+            color: var(--deep-burgundy);
+        }
+
+        .manager-page .order-filter-pill {
+            color: var(--dark-wine);
+            border-color: var(--dusty-rose);
+        }
+
+        .manager-page .order-filter-pill.active {
+            background: var(--accent-gold);
+            color: var(--dark-wine);
+            border-color: var(--accent-gold);
+        }
+
+        .manager-page .mgr-search-row {
+            flex-wrap: wrap;
+        }
+
+        .manager-page .mgr-branch-select {
+            flex: 0 0 210px;
+            max-width: 100%;
+        }
+
+        .manager-page .mgr-table thead {
+            background: var(--deep-burgundy);
+            color: var(--warm-ivory);
+        }
+
+        .manager-page .mgr-table tbody th {
+            color: var(--deep-burgundy);
+        }
+
+        /* Multi-Branch Management Styles */
+        .branch-section-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .branch-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .branch-toolbar h2 {
+            color: var(--deep-burgundy);
+            margin: 0;
+        }
+
+        .branch-cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 16px;
+        }
+
+        .branch-card {
+            background: #FFFFFF;
+            border: 1px solid var(--accent-gold);
+            border-top: 4px solid var(--deep-burgundy);
+            border-radius: 14px;
+            padding: 18px;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .branch-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .branch-card-title {
+            color: var(--dark-wine);
+            font-size: 1.12rem;
+            margin-top: 6px;
+        }
+
+        .branch-badges-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .branch-code-badge {
+            display: inline-block;
+            background: var(--dark-wine);
+            color: var(--warm-ivory);
+            border: 1px solid var(--accent-gold);
+            border-radius: 10px;
+            padding: 2px 9px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .branch-default-badge {
+            display: inline-block;
+            background: var(--deep-burgundy);
+            color: var(--warm-ivory);
+            border: 1px solid var(--accent-gold);
+            border-radius: 10px;
+            padding: 2px 9px;
+            font-size: 0.72rem;
+            font-weight: 700;
+        }
+
+        .branch-priority-badge {
+            display: inline-block;
+            background: var(--warm-ivory);
+            color: var(--dark-wine);
+            border: 1px solid var(--accent-gold);
+            border-radius: 10px;
+            padding: 2px 9px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .branch-status-badge {
+            display: inline-block;
+            border-radius: 10px;
+            padding: 3px 10px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .branch-status-badge.status-active {
+            background: rgba(184, 154, 99, 0.22);
+            color: var(--dark-wine);
+            border: 1px solid var(--accent-gold);
+        }
+
+        .branch-status-badge.status-paused {
+            background: rgba(217, 160, 167, 0.28);
+            color: var(--deep-burgundy);
+            border: 1px solid var(--dusty-rose);
+        }
+
+        .branch-status-badge.status-closed {
+            background: var(--dark-wine);
+            color: var(--warm-ivory);
+            border: 1px solid var(--dark-wine);
+        }
+
+        .branch-meta-list {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.86rem;
+            color: var(--dark-wine);
+        }
+
+        .branch-meta-muted {
+            color: var(--deep-burgundy);
+            font-style: italic;
+        }
+
+        .branch-perf-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+            gap: 8px;
+            background: var(--warm-ivory);
+            border: 1px solid var(--dusty-rose);
+            border-radius: 10px;
+            padding: 10px;
+        }
+
+        .branch-perf-stat {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .branch-perf-stat span {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: 600;
+            color: var(--dark-wine);
+            opacity: 0.85;
+        }
+
+        .branch-perf-stat strong {
+            font-size: 0.95rem;
+            color: var(--deep-burgundy);
+        }
+
+        .branch-card-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-top: auto;
+        }
+
+        .branch-checkbox-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            align-items: center;
+            padding: 6px 0;
+        }
+
+        .branch-checkbox-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: var(--dark-wine);
+            cursor: pointer;
+            min-height: 44px;
+        }
+
+        .branch-checkbox-label input[type="checkbox"] {
+            accent-color: var(--deep-burgundy);
+            width: 18px;
+            height: 18px;
+        }
+
+        .branch-actions-cell {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .branch-actions-cell .btn {
+            padding: 6px 10px;
+            font-size: 0.78rem;
+            min-height: 36px;
+        }
+
+        .low-stock-tag {
+            display: inline-block;
+            background: rgba(217, 160, 167, 0.3);
+            color: var(--deep-burgundy);
+            border: 1px solid var(--dusty-rose);
+            border-radius: 8px;
+            padding: 1px 7px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            margin-left: 4px;
+        }
+    </style>
 </head>
-<body data-initial-order="{{ initial_order }}">
+<body class="manager-page" data-initial-order="{{ initial_order }}">
     <header class="navbar">
         <a href="{% url 'shop:product_list' %}" class="logo-container">
             <span class="logo-emoji">✨</span>
@@ -18,6 +333,7 @@
         </a>
         <div class="nav-actions">
             <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Storefront</a>
+            <a href="{% url 'shop:locations' %}" class="nav-link-pill">📍 Locations</a>
             <a href="/admin/" class="nav-link-pill">🔧 Django Admin</a>
         </div>
     </header>
@@ -47,6 +363,7 @@
             <!-- Top-Level Module Switcher -->
             <nav class="tab-strip" aria-label="Manager sections">
                 <button type="button" class="tab-btn active" data-section="orders">📦 Orders &amp; Payments</button>
+                <button type="button" class="tab-btn" data-section="branches">🏢 Branches</button>
                 <button type="button" class="tab-btn" data-section="inventory">📊 Catalog &amp; Inventory</button>
                 <button type="button" class="tab-btn" data-section="returns">↩️ Returns &amp; Refunds</button>
                 <button type="button" class="tab-btn" data-section="settings">💳 KBZPay &amp; Settings</button>
@@ -71,6 +388,11 @@
                 </div>
 
                 <div class="mgr-search-row">
+                    <select id="mgr-order-branch-filter" class="store-input mgr-branch-select" aria-label="Filter orders by branch">
+                        <option value="">All Branches</option>
+                        <option value="MDY">MDY — Mandalay</option>
+                        <option value="YGN">YGN — Yangon</option>
+                    </select>
                     <input type="search" id="mgr-order-search" class="store-input" placeholder="Search Order #, Customer Name, or Phone...">
                     <button type="button" id="mgr-order-search-btn" class="btn btn-primary" style="flex: 0 0 auto;">Search</button>
                 </div>
@@ -81,6 +403,7 @@
                             <tr>
                                 <th>Order #</th>
                                 <th>Customer</th>
+                                <th>Branch</th>
                                 <th>Total</th>
                                 <th>Payment</th>
                                 <th>Status</th>
@@ -89,6 +412,173 @@
                         </thead>
                         <tbody id="mgr-orders-tbody"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- BRANCHES SECTION -->
+            <section id="sec-branches" class="mgr-section" hidden>
+                <div class="branch-section-stack">
+                    <!-- Branch Cards & Performance -->
+                    <div class="subpage-card">
+                        <div class="branch-toolbar">
+                            <div>
+                                <h2>Store Branches &amp; Live Performance</h2>
+                                <p class="muted-text">Official Myanmar branches, fulfillment priority, contact details, and branch metrics.</p>
+                            </div>
+                            <button type="button" id="mgr-refresh-branches-btn" class="btn btn-outline" style="flex:0 0 auto;">Refresh Branches</button>
+                        </div>
+                        <div id="mgr-branch-cards" class="branch-cards-grid"></div>
+                    </div>
+
+                    <!-- Edit Branch Configuration -->
+                    <div class="subpage-card" id="mgr-branch-edit-card">
+                        <div class="branch-toolbar">
+                            <h2>Edit Branch Configuration</h2>
+                        </div>
+                        <form id="mgr-branch-edit-form" class="store-form">
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label for="edit-branch-code" class="field-label">Branch *</label>
+                                    <select id="edit-branch-code" name="branch_code" class="store-input" required>
+                                        <option value="MDY">MDY — Mandalay</option>
+                                        <option value="YGN">YGN — Yangon</option>
+                                    </select>
+                                </div>
+                                <div class="field-group">
+                                    <label for="edit-branch-status" class="field-label">Operational Status</label>
+                                    <select id="edit-branch-status" name="operational_status" class="store-input">
+                                        <option value="ACTIVE">ACTIVE</option>
+                                        <option value="PAUSED">PAUSED</option>
+                                        <option value="CLOSED">CLOSED</option>
+                                    </select>
+                                </div>
+                                <div class="field-group">
+                                    <label for="edit-branch-contact" class="field-label">Contact Number</label>
+                                    <input id="edit-branch-contact" name="contact_number" type="text" class="store-input" placeholder="e.g. +95 9 ... (leave blank if unconfigured)">
+                                </div>
+                                <div class="field-group">
+                                    <label for="edit-branch-hours" class="field-label">Opening Hours</label>
+                                    <input id="edit-branch-hours" name="opening_hours" type="text" class="store-input" placeholder="e.g. Daily 9:00 AM - 8:00 PM">
+                                </div>
+                                <div class="field-group">
+                                    <label for="edit-branch-priority" class="field-label">Fulfillment Priority (1 = Highest)</label>
+                                    <input id="edit-branch-priority" name="fulfillment_priority" type="number" min="1" class="store-input" value="1">
+                                </div>
+                                <div class="field-group">
+                                    <label for="edit-branch-manager" class="field-label">Branch Manager User ID <small id="edit-branch-manager-hint" class="muted-text"></small></label>
+                                    <input id="edit-branch-manager" name="manager_id" type="number" min="1" class="store-input" placeholder="Optional numeric User ID">
+                                </div>
+                            </div>
+                            <div class="field-group">
+                                <label for="edit-branch-del-notes" class="field-label">Delivery Notes</label>
+                                <textarea id="edit-branch-del-notes" name="delivery_notes" class="store-input" rows="2" placeholder="Branch dispatch or local delivery instructions..."></textarea>
+                            </div>
+                            <div class="branch-checkbox-row">
+                                <label class="branch-checkbox-label" for="edit-branch-del-enabled">
+                                    <input id="edit-branch-del-enabled" name="delivery_enabled" type="checkbox" checked>
+                                    <span>Delivery Enabled</span>
+                                </label>
+                                <label class="branch-checkbox-label" for="edit-branch-default">
+                                    <input id="edit-branch-default" name="is_default_fulfillment" type="checkbox">
+                                    <span>Default Fulfillment Branch</span>
+                                </label>
+                            </div>
+                            <div id="mgr-branch-edit-status" class="form-status-banner" aria-live="polite" hidden></div>
+                            <div>
+                                <button type="submit" class="btn btn-primary">Save Branch Configuration</button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <!-- Branch Inventory Table -->
+                    <div class="subpage-card" id="mgr-branch-inv-card">
+                        <div class="branch-toolbar">
+                            <h2>Branch Inventory &amp; Damaged Stock</h2>
+                            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                                <select id="bi-branch-select" class="store-input mgr-branch-select" aria-label="Select branch for inventory">
+                                    <option value="MDY">MDY — Mandalay</option>
+                                    <option value="YGN">YGN — Yangon</option>
+                                </select>
+                                <button type="button" id="bi-low-stock-btn" class="btn btn-outline" style="flex:0 0 auto;">Show Low Stock Only</button>
+                            </div>
+                        </div>
+                        <div id="mgr-branch-inv-status" class="form-status-banner" aria-live="polite" hidden style="margin-bottom:12px;"></div>
+                        <div tabindex="0" role="region" aria-label="Branch inventory table" class="table-wrapper">
+                            <table class="mgr-table" id="mgr-branch-inv-table">
+                                <thead>
+                                    <tr>
+                                        <th>SKU</th>
+                                        <th>Product / Variant</th>
+                                        <th>Available</th>
+                                        <th>Reserved</th>
+                                        <th>Sold</th>
+                                        <th>Damaged</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="mgr-branch-inv-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Inter-Branch Stock Transfer & History -->
+                    <div class="subpage-card">
+                        <div class="branch-toolbar">
+                            <h2>Inter-Branch Stock Transfer</h2>
+                        </div>
+                        <form id="mgr-transfer-form" class="store-form" style="margin-bottom: 20px;">
+                            <div class="form-grid-2">
+                                <div class="field-group">
+                                    <label for="trf-from-branch" class="field-label">From Branch *</label>
+                                    <select id="trf-from-branch" name="from_branch_code" class="store-input" required>
+                                        <option value="MDY">MDY — Mandalay</option>
+                                        <option value="YGN">YGN — Yangon</option>
+                                    </select>
+                                </div>
+                                <div class="field-group">
+                                    <label for="trf-to-branch" class="field-label">To Branch *</label>
+                                    <select id="trf-to-branch" name="to_branch_code" class="store-input" required>
+                                        <option value="YGN">YGN — Yangon</option>
+                                        <option value="MDY">MDY — Mandalay</option>
+                                    </select>
+                                </div>
+                                <div class="field-group">
+                                    <label for="trf-variant-id" class="field-label">Product Variant *</label>
+                                    <select id="trf-variant-id" name="variant_id" class="store-input" required></select>
+                                </div>
+                                <div class="field-group">
+                                    <label for="trf-quantity" class="field-label">Transfer Quantity *</label>
+                                    <input id="trf-quantity" name="quantity" type="number" min="1" class="store-input" value="1" required>
+                                </div>
+                            </div>
+                            <div class="field-group">
+                                <label for="trf-notes" class="field-label">Transfer Notes</label>
+                                <input id="trf-notes" name="notes" type="text" class="store-input" placeholder="e.g. Rebalance stock between Mandalay and Yangon">
+                            </div>
+                            <div id="mgr-transfer-status" class="form-status-banner" aria-live="polite" hidden></div>
+                            <div>
+                                <button type="submit" class="btn btn-primary">Execute Stock Transfer</button>
+                            </div>
+                        </form>
+
+                        <h3 style="color: var(--deep-burgundy); margin-bottom: 10px;">Transfer History</h3>
+                        <div tabindex="0" role="region" aria-label="Inter-branch stock transfer history" class="table-wrapper">
+                            <table class="mgr-table" id="mgr-transfer-history-table">
+                                <thead>
+                                    <tr>
+                                        <th>Transfer #</th>
+                                        <th>Route</th>
+                                        <th>Product / SKU</th>
+                                        <th>Qty</th>
+                                        <th>Status</th>
+                                        <th>Notes</th>
+                                        <th>Recorded</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="mgr-transfer-history-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
                 </div>
             </section>
 
