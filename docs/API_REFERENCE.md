@@ -39,7 +39,6 @@ All JSON responses follow a consistent envelope:
 
 ## 5. Signed Webhooks
 - `POST /api/v1/webhooks/viber` — Validated via `X-Viber-Content-Signature` HMAC-SHA256.
-- `POST /api/v1/webhooks/ninjavan` — Validated via `X-NinjaVan-Hmac-SHA256` HMAC-SHA256.
 
 ## 6. RBAC-Protected Admin & Manager APIs
 - Products & Categories: `/api/v1/admin/products*`, `/api/v1/admin/categories*` (`catalog.view`, `catalog.manage`)

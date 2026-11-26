@@ -57,10 +57,10 @@
 
                     ${o.shipment ? `
                         <div class="kbzpay-box" style="margin-top:15px;">
-                            <h3>Ninja Van Myanmar Tracking</h3>
-                            <p><strong>Tracking ID:</strong> ${esc(o.shipment.tracking_id)} (${esc(o.shipment.booking_mode)} mode)</p>
+                            <h3>Delivery Tracking</h3>
+                            <p><strong>Tracking / Dispatch ID:</strong> ${esc(o.shipment.tracking_id)}</p>
                             <p><strong>Status:</strong> ${esc(o.shipment.status)}</p>
-                            ${o.shipment.tracking_url ? `<p><a href="${esc(o.shipment.tracking_url)}" target="_blank" rel="noopener">Open Ninja Van Tracking</a></p>` : ''}
+                            ${o.shipment.tracking_url ? `<p><a href="${esc(o.shipment.tracking_url)}" target="_blank" rel="noopener">Open Tracking Link</a></p>` : ''}
                             <ul style="margin-left:18px;margin-top:8px;">
                                 ${(o.shipment.events || []).map((ev) => `<li><strong>${esc(ev.status)}</strong> — ${esc(ev.description)} (${new Date(ev.event_time).toLocaleString()})</li>`).join('')}
                             </ul>

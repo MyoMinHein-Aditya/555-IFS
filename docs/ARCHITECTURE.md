@@ -7,7 +7,7 @@
 1. **HTTP / API Controllers (`api/views/*.py`, `shop/views.py`)**: Parse and validate requests, enforce authentication & RBAC permissions, invoke domain services, and format consistent JSON/HTML responses.
 2. **Service Layer (`<app>/services.py`)**: Encapsulates all business rules, state machine transitions, concurrency-safe DB transactions (`transaction.atomic`, `select_for_update`), stock reservations, financial calculations, and audit logging.
 3. **Domain Models & Constraints (`<app>/models.py`)**: Normalized relational schema with foreign keys, unique constraints, database `CheckConstraint`s, and indexes.
-4. **Provider Integrations (`notifications/providers/`, `shipping/providers/`)**: Pluggable provider interfaces for **Viber Bot API** and **Ninja Van Myanmar** (supporting Manual Mode immediately and API Mode when production credentials are supplied).
+4. **Provider Integrations (`notifications/services.py`, `shipping/services.py`)**: Viber Manager Notification service locked exclusively to the manager's fixed Viber mobile number, plus manual store/courier delivery dispatch.
 5. **Presentation Layer (`shop/templates/`, `shop/static/`)**: Server-rendered Django templates + vanilla JS/CSS preserving the store's Royal Maroon & Champagne Gold aesthetic, enhanced with mobile-friendly Manager Dashboard views (`/manager/`) and Customer Account / Checkout / Order Tracking flows.
 
 ---
@@ -21,7 +21,7 @@
 | `shop` | `Category` (hierarchical), `Product`, `ProductVariant`, `ProductImage`, `Inventory`, `InventoryMovement`, `Wishlist`, `WishlistItem`, `Review`, storefront & manager templates |
 | `orders` | `Cart`, `CartItem`, `Coupon`, `CouponUsage`, `Order`, `OrderItem` (immutable historical snapshots), `OrderStatusHistory`, `StockReservation` |
 | `payments` | Manual KBZPay & COD `Payment`, `PaymentEvent`, validated payment proof upload, manager verification/rejection workflows |
-| `shipping` | `DeliveryZone` (Myanmar townships/cities), `Shipment` (`MANUAL` / `API`), `ShipmentTrackingEvent`, Ninja Van Myanmar provider & signed webhook handler |
+| `shipping` | `DeliveryZone` (Myanmar townships/cities), `Shipment` (manual store/courier dispatch), `ShipmentTrackingEvent` |
 | `returns` | `ReturnRequest`, `ReturnItem`, Exchanges, `Refund` (bounded by refundable amount), policy enforcement |
 | `notifications` | `NotificationLog`, `ViberWebhookEvent`, `CustomerNotification`, Viber Manager Notification service with retry queue & failure isolation |
 | `analytics` | Real DB-backed sales, revenue (excluding cancelled), AOV, payment split, stock alerts, product/category/coupon performance |
@@ -40,11 +40,9 @@
 6. Customer views store KBZPay QR + instructions and submits payment reference & optional screenshot (`/api/v1/payments/<order_number>/submit`) -> `Payment` moves to `PAYMENT_SUBMITTED`, `Order` moves to `PAYMENT_VERIFICATION`. Screenshot upload **never** marks an order `PAID`.
 7. Authorized Manager opens `/manager/` (mobile-friendly) or `/api/v1/admin/payments/<id>/verify`, checks actual money receipt, enters verified amount & transaction ref -> `Payment` moves to `PAID`, `Order` moves to `CONFIRMED`, `StockReservation` commits to `sold_qty`, `AuditLog` & customer notification are recorded.
 
-### 3.2 Ninja Van Myanmar Delivery Flow
+### 3.2 Store Delivery Dispatch Flow
 1. Once an order is `CONFIRMED`, manager marks `PROCESSING` -> `PACKED`.
-2. Manager opens shipment panel:
-   - **Manual Mode (Default):** Manager books parcel in Ninja Van Myanmar, enters Ninja Van Tracking ID, booking date, parcel weight, delivery cost -> `Shipment` created with `booking_mode='MANUAL'`.
-   - **API Mode (When credentials configured):** Calls Ninja Van Myanmar API via `NinjaVanApiProvider` -> `Shipment` created with `booking_mode='API'`.
+2. Manager enters the dispatch/tracking reference, parcel weight, and delivery cost -> `Shipment` is created.
 3. Tracking events update `Shipment` and valid `Order` transitions (`SHIPPED` -> `OUT_FOR_DELIVERY` -> `DELIVERED` / `DELIVERY_FAILED`), notifying the customer.
 
 ---

@@ -407,7 +407,7 @@ def admin_payment_proof_api(request, payment_id: int):
     return FileResponse(payment.proof_image.open('rb'))
 
 
-# --- Shipping (Ninja Van Myanmar) ---
+# --- Shipping (Delivery Dispatch) ---
 @require_methods('POST')
 @require_permission('shipping.manage')
 def admin_create_shipment_api(request, order_number: str):

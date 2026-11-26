@@ -4,7 +4,7 @@ from .models import AuditLog, StoreSettings, TaxConfiguration
 
 @admin.register(StoreSettings)
 class StoreSettingsAdmin(admin.ModelAdmin):
-    list_display = ['store_name', 'store_phone', 'currency_code', 'cod_enabled', 'ninjavan_mode', 'updated_at']
+    list_display = ['store_name', 'store_phone', 'store_viber_number', 'currency_code', 'cod_enabled', 'updated_at']
 
 
 @admin.register(TaxConfiguration)

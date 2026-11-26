@@ -26,7 +26,7 @@
         {% if not is_manager %}
             <div class="subpage-card" style="max-width: 480px; margin: 30px auto;">
                 <h1>Manager Sign In</h1>
-                <p class="muted-text">Sign in with an authorized manager or staff account to verify KBZPay payments, pack orders, and book Ninja Van shipments.</p>
+                <p class="muted-text">Sign in with an authorized manager or staff account to verify KBZPay payments, pack orders, and manage delivery dispatch.</p>
                 <form id="mgr-login-form" class="store-form" style="margin-top: 15px;">
                     <div class="field-group">
                         <label for="mgr-email" class="field-label">Username or Email</label>
@@ -148,11 +148,8 @@
                                 <input id="set-ship-fee" name="default_shipping_fee" type="text" inputmode="numeric" class="store-input">
                             </div>
                             <div class="field-group">
-                                <label for="set-nv-mode" class="field-label">Ninja Van Mode</label>
-                                <select id="set-nv-mode" name="ninjavan_mode" class="store-input">
-                                    <option value="MANUAL">MANUAL (Enter Tracking ID)</option>
-                                    <option value="API">API (Requires Production Credentials)</option>
-                                </select>
+                                <label for="set-viber-num" class="field-label">Fixed Manager Viber Mobile Number (All Alerts Go Here Only)</label>
+                                <input id="set-viber-num" name="store_viber_number" type="tel" class="store-input">
                             </div>
                             <div class="field-group">
                                 <label for="set-kp-qr" class="field-label">Upload New KBZPay QR Image</label>

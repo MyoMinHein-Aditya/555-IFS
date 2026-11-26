@@ -50,7 +50,7 @@ ROLE_DEFINITIONS = {
     },
     'order_manager': {
         'name': 'Order Manager',
-        'description': 'Manages order processing, KBZPay payment verification, packing, Ninja Van shipping, and returns.',
+        'description': 'Manages order processing, KBZPay payment verification, packing, delivery dispatch, and returns.',
         'permissions': [
             'catalog.view', 'inventory.view',
             'orders.view', 'orders.manage', 'orders.cancel',

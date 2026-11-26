@@ -142,21 +142,14 @@ AUTH_REFRESH_TOKEN_DAYS = env_int('AUTH_REFRESH_TOKEN_DAYS', 14)
 AUTH_MAX_LOGIN_ATTEMPTS = env_int('AUTH_MAX_LOGIN_ATTEMPTS', 5)
 AUTH_LOCKOUT_MINUTES = env_int('AUTH_LOCKOUT_MINUTES', 15)
 
-# Viber Bot Configuration
+# Viber Manager Notifications (Fixed Manager Mobile Number)
 VIBER_ENABLED = env_bool('VIBER_ENABLED', False)
 VIBER_BOT_TOKEN = env_str('VIBER_BOT_TOKEN', '')
+VIBER_MANAGER_PHONE = env_str('VIBER_MANAGER_PHONE', '+9595108541')
 VIBER_MANAGER_USER_ID = env_str('VIBER_MANAGER_USER_ID', '')
 VIBER_WEBHOOK_SECRET = env_str('VIBER_WEBHOOK_SECRET', '')
 VIBER_SENDER_NAME = env_str('VIBER_SENDER_NAME', '555 Store Bot')
 VIBER_API_BASE_URL = env_str('VIBER_API_BASE_URL', 'https://chatapi.viber.com/pa')
-
-# Ninja Van Myanmar Configuration
-NINJAVAN_MODE = env_str('NINJAVAN_MODE', 'MANUAL').upper()
-NINJAVAN_COUNTRY_CODE = env_str('NINJAVAN_COUNTRY_CODE', 'MM')
-NINJAVAN_BASE_URL = env_str('NINJAVAN_BASE_URL', 'https://api.ninjavan.co/mm')
-NINJAVAN_CLIENT_ID = env_str('NINJAVAN_CLIENT_ID', '')
-NINJAVAN_CLIENT_SECRET = env_str('NINJAVAN_CLIENT_SECRET', '')
-NINJAVAN_WEBHOOK_SECRET = env_str('NINJAVAN_WEBHOOK_SECRET', '')
 
 # Email Configuration
 EMAIL_BACKEND = env_str('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')

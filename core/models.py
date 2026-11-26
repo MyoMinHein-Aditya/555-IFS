@@ -8,13 +8,6 @@ from django.db import models
 class StoreSettings(models.Model):
     """Singleton store configuration for 555 Indian Fashion Store."""
 
-    NINJAVAN_MODE_MANUAL = 'MANUAL'
-    NINJAVAN_MODE_API = 'API'
-    NINJAVAN_MODES = [
-        (NINJAVAN_MODE_MANUAL, 'Manual Booking'),
-        (NINJAVAN_MODE_API, 'Ninja Van API'),
-    ]
-
     store_name = models.CharField(max_length=150, default='555 Indian Fashion Store')
     store_phone = models.CharField(max_length=32, default='+9595108541')
     store_email = models.EmailField(blank=True, default='support@555fashionstore.mm')
@@ -45,9 +38,6 @@ class StoreSettings(models.Model):
         default='Transfer the exact total to our KBZPay account, include your Order Number in the note, and upload your screenshot or transaction reference.'
     )
     kbzpay_payment_expiry_minutes = models.PositiveIntegerField(default=120)
-
-    # Ninja Van Myanmar Config
-    ninjavan_mode = models.CharField(max_length=16, choices=NINJAVAN_MODES, default=NINJAVAN_MODE_MANUAL)
 
     # Tax / GST & Invoice Config
     tax_enabled = models.BooleanField(default=False)

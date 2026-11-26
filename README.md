@@ -1,6 +1,6 @@
 # 555 Indian Fashion Store — Production E-Commerce Platform (Myanmar)
 
-A modular, production-grade Django 6.0.5 e-commerce backend and integrated storefront for **555 Indian Fashion Store** (Yangon, Myanmar), tailored for **manual KBZPay payment verification**, **Viber shop-manager order notifications**, and **Ninja Van Myanmar delivery** (manual booking & API-ready abstraction).
+A modular, production-grade Django 6.0.5 e-commerce backend and integrated storefront for **555 Indian Fashion Store** (Yangon, Myanmar), tailored for **manual KBZPay payment verification**, **Viber notifications to the manager's fixed mobile number**, and **local store delivery management**.
 
 ---
 
@@ -9,8 +9,8 @@ A modular, production-grade Django 6.0.5 e-commerce backend and integrated store
 - **Catalog, Variants & Concurrency-Safe Inventory:** Multi-variant products (size, color, per-variant SKU, price override, image gallery) with `available`, `reserved`, and `sold` stock buckets protected by DB `CheckConstraint`s and `select_for_update()` transactions.
 - **Shopping Cart, Wishlist & Reviews:** Server-persisted customer & guest carts with automatic guest-to-customer merge on login, wishlist, and backend-verified purchase reviews.
 - **Checkout & Manual KBZPay Workflow:** Server-side price, coupon, shipping, and tax computation; idempotent order creation; configurable KBZPay QR & instructions; validated payment screenshot upload (Pillow verification); manual manager payment verification & rejection (screenshots never auto-verify payment).
-- **Viber Manager Notifications:** Non-blocking new-order alerts to the shop manager with idempotency, retry queue (`manage.py retry_notifications`), failure logging, and HMAC-validated webhook receiver.
-- **Ninja Van Myanmar Shipping:** Manual tracking ID & parcel booking workflow out of the box plus `NinjaVanProvider` API integration and HMAC-SHA256 webhook processing with duplicate event protection.
+- **Viber Manager Notifications:** Non-blocking new-order alerts locked exclusively to the manager's single fixed Viber mobile number (`VIBER_MANAGER_PHONE` / `StoreSettings.store_viber_number`) with idempotency, retry queue (`manage.py retry_notifications`), failure logging, and HMAC-validated webhook receiver.
+- **Local Delivery Management:** Manual dispatch/tracking ID entry, Myanmar township/city delivery fee zones, status updates, and customer tracking timeline.
 - **Returns, Exchanges & Bounded Refunds:** Configurable return window, item eligibility, exchange variant validation, restock handling, and refunds strictly capped by remaining refundable amount.
 - **RBAC & Security:** Role-based permissions (`customer`, `super_admin`, `store_admin`, `order_manager`, `inventory_manager`, `support_staff`), PBKDF2 password hashing, SHA-256 hashed Bearer tokens with refresh rotation & family revocation, rate limiting, brute-force lockout, and immutable `AuditLog`.
 - **Storefront & Mobile Manager Dashboard:** Preserves the Royal Maroon & Champagne Gold storefront while adding Account (`/account/`), Order Tracking (`/orders/track/`), and a smartphone-friendly Manager Operations Dashboard (`/manager/`).

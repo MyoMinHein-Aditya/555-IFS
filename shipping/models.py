@@ -1,4 +1,4 @@
-"""Delivery zones, Ninja Van Myanmar shipments (manual & API), and tracking event history."""
+"""Delivery zones, store/local courier shipments, and tracking event history."""
 
 from decimal import Decimal
 from django.conf import settings
@@ -30,13 +30,11 @@ class DeliveryZone(models.Model):
 
 
 class Shipment(models.Model):
-    PROVIDER_NINJAVAN = 'NINJAVAN_MYANMAR'
+    PROVIDER_LOCAL = 'STORE_DELIVERY'
 
     MODE_MANUAL = 'MANUAL'
-    MODE_API = 'API'
     BOOKING_MODES = [
-        (MODE_MANUAL, 'Manual Booking'),
-        (MODE_API, 'API Booking'),
+        (MODE_MANUAL, 'Manual Dispatch'),
     ]
 
     STATUS_CREATED = 'SHIPMENT_CREATED'
@@ -62,7 +60,7 @@ class Shipment(models.Model):
     ]
 
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='shipments')
-    provider = models.CharField(max_length=32, default=PROVIDER_NINJAVAN)
+    provider = models.CharField(max_length=32, default=PROVIDER_LOCAL)
     booking_mode = models.CharField(max_length=16, choices=BOOKING_MODES, default=MODE_MANUAL)
 
     tracking_id = models.CharField(max_length=80, blank=True, default='', db_index=True)

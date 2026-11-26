@@ -75,25 +75,34 @@ def format_viber_new_order_message(order, store_settings: StoreSettings) -> str:
     return '\n'.join(lines)
 
 
-class ViberProvider:
-    """Viber Bot API sender with safe configuration checks and non-blocking error handling."""
+def get_fixed_manager_viber_number(store_settings: StoreSettings | None = None) -> str:
+    """Return the single fixed mobile number for all manager Viber notifications."""
+    cfg = store_settings or StoreSettings.get_solo()
+    return (getattr(settings, 'VIBER_MANAGER_PHONE', '') or cfg.store_viber_number or '').strip()
 
-    def __init__(self):
+
+class ViberProvider:
+    """Viber Bot API sender locked exclusively to the manager's fixed Viber recipient."""
+
+    def __init__(self, store_settings: StoreSettings | None = None):
         self.enabled = getattr(settings, 'VIBER_ENABLED', False)
         self.bot_token = getattr(settings, 'VIBER_BOT_TOKEN', '')
+        self.manager_phone = get_fixed_manager_viber_number(store_settings)
         self.manager_id = getattr(settings, 'VIBER_MANAGER_USER_ID', '')
         self.sender_name = getattr(settings, 'VIBER_SENDER_NAME', '555 Store Bot')
         self.base_url = getattr(settings, 'VIBER_API_BASE_URL', 'https://chatapi.viber.com/pa').rstrip('/')
 
     def is_configured(self) -> bool:
-        return bool(self.enabled and self.bot_token and self.manager_id)
+        return bool(self.enabled and self.bot_token and self.manager_id and self.manager_phone)
 
-    def send_text(self, receiver_id: str, text: str) -> dict:
+    def send_to_fixed_manager(self, text: str) -> dict:
         if not self.bot_token:
             raise RuntimeError('VIBER_BOT_TOKEN is not configured.')
+        if not self.manager_id:
+            raise RuntimeError('VIBER_MANAGER_USER_ID is not configured.')
         url = f'{self.base_url}/send_message'
         payload = json.dumps({
-            'receiver': receiver_id,
+            'receiver': self.manager_id,
             'min_api_version': 1,
             'sender': {'name': self.sender_name},
             'type': 'text',
@@ -122,7 +131,7 @@ class ViberProvider:
 
 
 def send_viber_manager_notification(order, *, message_type: str = 'NEW_ORDER', custom_text: str | None = None) -> NotificationLog:
-    """Send or safely log a Viber notification to the shop manager without ever failing checkout."""
+    """Send or safely log a Viber notification exclusively to the manager's fixed mobile number."""
     store_settings = StoreSettings.get_solo()
     idempotency_key = f'viber:{message_type}:{order.order_number}'
 
@@ -131,19 +140,24 @@ def send_viber_manager_notification(order, *, message_type: str = 'NEW_ORDER', c
         return existing
 
     text = custom_text or format_viber_new_order_message(order, store_settings)
-    provider = ViberProvider()
-    recipient = provider.manager_id or store_settings.store_viber_number or 'unconfigured'
+    provider = ViberProvider(store_settings)
+    fixed_recipient = provider.manager_phone
+    if not fixed_recipient:
+        raise ValidationError('Fixed manager Viber mobile number is not configured.')
 
     log = existing or NotificationLog.objects.create(
         order=order,
-        recipient=recipient,
+        recipient=fixed_recipient,
         channel=NotificationLog.CHANNEL_VIBER,
         message_type=message_type,
         idempotency_key=idempotency_key,
-        payload={'order_number': order.order_number},
+        payload={'order_number': order.order_number, 'fixed_manager_phone': fixed_recipient},
         rendered_message=text,
         status=NotificationLog.STATUS_PENDING,
     )
+    if existing and existing.recipient != fixed_recipient:
+        log.recipient = fixed_recipient
+        log.save(update_fields=['recipient'])
 
     if not store_settings.viber_notify_on_new_order and message_type == 'NEW_ORDER':
         log.status = NotificationLog.STATUS_SKIPPED
@@ -154,15 +168,18 @@ def send_viber_manager_notification(order, *, message_type: str = 'NEW_ORDER', c
     if not provider.is_configured():
         log.attempt_count += 1
         log.status = NotificationLog.STATUS_FAILED
-        log.error_message = 'Viber Bot API is not configured (VIBER_ENABLED / VIBER_BOT_TOKEN / VIBER_MANAGER_USER_ID missing).'
+        log.error_message = (
+            f'Viber Bot API is not configured for manager number {fixed_recipient} '
+            '(VIBER_ENABLED / VIBER_BOT_TOKEN / VIBER_MANAGER_USER_ID missing).'
+        )
         log.next_retry_at = timezone.now() + timedelta(minutes=5)
         log.save(update_fields=['attempt_count', 'status', 'error_message', 'next_retry_at'])
-        logger.warning('Viber notification skipped/failed for %s: %s', order.order_number, log.error_message)
+        logger.warning('Viber notification skipped/failed for %s -> %s: %s', order.order_number, fixed_recipient, log.error_message)
         return log
 
     try:
         log.attempt_count += 1
-        resp = provider.send_text(provider.manager_id, text)
+        resp = provider.send_to_fixed_manager(text)
         log.status = NotificationLog.STATUS_SENT
         log.provider_message_id = str(resp.get('message_token', ''))
         log.sent_at = timezone.now()
@@ -175,7 +192,7 @@ def send_viber_manager_notification(order, *, message_type: str = 'NEW_ORDER', c
         backoff_mins = min(60, 2 ** min(log.attempt_count, 5))
         log.next_retry_at = timezone.now() + timedelta(minutes=backoff_mins)
         log.save(update_fields=['attempt_count', 'status', 'error_message', 'next_retry_at'])
-        logger.error('Viber delivery failed for %s: %s', order.order_number, exc)
+        logger.error('Viber delivery failed for %s -> %s: %s', order.order_number, fixed_recipient, exc)
     return log
 
 

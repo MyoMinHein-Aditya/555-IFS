@@ -145,7 +145,7 @@
 
                 ${['CONFIRMED', 'PROCESSING', 'PACKED'].includes(o.order_status) ? `
                     <div class="kbzpay-box" style="margin:12px 0;">
-                        <h3>Fulfillment &amp; Ninja Van Myanmar</h3>
+                        <h3>Fulfillment &amp; Delivery Dispatch</h3>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
                             ${o.order_status === 'CONFIRMED' ? `<button type="button" class="btn btn-outline js-step-status" data-status="PROCESSING">Mark Processing</button>` : ''}
                             ${['CONFIRMED', 'PROCESSING'].includes(o.order_status) ? `<button type="button" class="btn btn-outline js-step-status" data-status="PACKED">Mark Packed</button>` : ''}
@@ -153,22 +153,22 @@
                         <form id="mgr-ship-form" class="store-form">
                             <div class="form-grid-2">
                                 <div class="field-group">
-                                    <label for="ms-trk" class="field-label">Ninja Van Tracking ID *</label>
-                                    <input id="ms-trk" name="tracking_id" type="text" class="store-input" placeholder="e.g. NVMM..." required>
+                                    <label for="ms-trk" class="field-label">Dispatch / Tracking ID *</label>
+                                    <input id="ms-trk" name="tracking_id" type="text" class="store-input" placeholder="e.g. DLV-2026-001" required>
                                 </div>
                                 <div class="field-group">
                                     <label for="ms-cost" class="field-label">Delivery Cost (MMK)</label>
                                     <input id="ms-cost" name="delivery_cost" type="text" inputmode="numeric" class="store-input" value="${Math.round(Number(o.shipping_fee))}">
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary">Save Ninja Van Shipment &amp; Mark Shipped</button>
+                            <button type="submit" class="btn btn-primary">Save Dispatch &amp; Mark Shipped</button>
                         </form>
                     </div>
                 ` : ''}
 
                 ${ship ? `
                     <div class="kbzpay-box" style="margin:12px 0;">
-                        <h3>Shipment (${esc(ship.booking_mode)} Mode)</h3>
+                        <h3>Delivery (${esc(ship.provider)})</h3>
                         <p>Tracking ID: <strong>${esc(ship.tracking_id)}</strong> | Status: <strong>${esc(ship.status)}</strong></p>
                         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
                             <button type="button" class="btn btn-outline js-ship-upd" data-status="OUT_FOR_DELIVERY">Out for Delivery</button>
@@ -314,7 +314,7 @@
             document.getElementById('set-kp-num').value = s.kbzpay_account_number || '';
             document.getElementById('set-free-ship').value = s.free_shipping_threshold || '';
             document.getElementById('set-ship-fee').value = s.default_shipping_fee || '';
-            document.getElementById('set-nv-mode').value = s.ninjavan_mode || 'MANUAL';
+            document.getElementById('set-viber-num').value = s.store_viber_number || '';
             document.getElementById('set-kp-inst').value = s.kbzpay_instructions || '';
         }
 

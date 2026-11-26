@@ -86,7 +86,6 @@ def serialize_admin_store_settings(settings_obj: StoreSettings) -> dict:
     data.update({
         'cod_excluded_townships': settings_obj.cod_excluded_townships,
         'reservation_expiry_minutes': settings_obj.reservation_expiry_minutes,
-        'ninjavan_mode': settings_obj.ninjavan_mode,
         'invoice_prefix': settings_obj.invoice_prefix,
         'business_registration_no': settings_obj.business_registration_no,
         'viber_notify_on_new_order': settings_obj.viber_notify_on_new_order,
@@ -107,7 +106,7 @@ def update_store_settings(data: dict, *, qr_file=None, actor=None, request: Http
         'cod_min_order_amount', 'cod_max_order_amount', 'cod_excluded_townships',
         'reservation_expiry_minutes', 'return_window_days', 'allow_guest_checkout',
         'kbzpay_enabled', 'kbzpay_account_name', 'kbzpay_account_number', 'kbzpay_instructions',
-        'kbzpay_payment_expiry_minutes', 'ninjavan_mode', 'tax_enabled', 'tax_inclusive_pricing',
+        'kbzpay_payment_expiry_minutes', 'tax_enabled', 'tax_inclusive_pricing',
         'invoice_prefix', 'business_registration_no', 'viber_notify_on_new_order',
         'email_notify_customer',
     }

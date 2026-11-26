@@ -3,7 +3,7 @@
 ## Entity Overview & Relationships
 
 ### 1. Core & Configuration (`core`)
-- **`StoreSettings`**: Singleton configuration (`store_name`, `store_phone`, `store_viber_number`, `store_address`, `currency_code='MMK'`, `free_shipping_threshold`, `default_shipping_fee`, `cod_enabled`, `cod_min_order_amount`, `cod_max_order_amount`, `reservation_expiry_minutes`, `return_window_days`, `kbzpay_account_name`, `kbzpay_account_number`, `kbzpay_qr_image`, `kbzpay_instructions`, `kbzpay_payment_expiry_minutes`, `ninjavan_mode`, `tax_enabled`, `tax_inclusive_pricing`, `invoice_prefix`, `business_registration_no`).
+- **`StoreSettings`**: Singleton configuration (`store_name`, `store_phone`, `store_viber_number`, `store_address`, `currency_code='MMK'`, `free_shipping_threshold`, `default_shipping_fee`, `cod_enabled`, `cod_min_order_amount`, `cod_max_order_amount`, `reservation_expiry_minutes`, `return_window_days`, `kbzpay_account_name`, `kbzpay_account_number`, `kbzpay_qr_image`, `kbzpay_instructions`, `kbzpay_payment_expiry_minutes`, `tax_enabled`, `tax_inclusive_pricing`, `invoice_prefix`, `business_registration_no`).
 - **`TaxConfiguration`**: `name`, `code`, `hsn_code`, `rate_percent`, `is_default`, `is_active`.
 - **`AuditLog`**: `actor` (FK User SET_NULL), `actor_email`, `action`, `entity_type`, `entity_id`, `previous_state` (JSON), `new_state` (JSON), `ip_address`, `user_agent`, `notes`, `created_at` (indexed).
 
@@ -43,7 +43,7 @@
 
 ### 6. Shipping (`shipping`)
 - **`DeliveryZone`**: `township`, `city`, `region`, `postal_code`, `base_fee`, `estimated_days_min`, `estimated_days_max`, `cod_available`, `is_serviceable`.
-- **`Shipment`**: `order` (FK), `provider` (`NINJAVAN_MYANMAR`), `booking_mode` (`MANUAL`/`API`), `tracking_id`, `awb_number`, `tracking_url`, `status`, `parcel_weight_grams`, `dimensions_cm`, `delivery_cost`, `booking_date`, `pickup_date`, `label_url`, `shipping_notes`, `raw_response` (JSON), `created_by` (FK nullable).
+- **`Shipment`**: `order` (FK), `provider` (`STORE_DELIVERY`), `booking_mode` (`MANUAL`), `tracking_id`, `awb_number`, `tracking_url`, `status`, `parcel_weight_grams`, `dimensions_cm`, `delivery_cost`, `booking_date`, `pickup_date`, `label_url`, `shipping_notes`, `raw_response` (JSON), `created_by` (FK nullable).
 - **`ShipmentTrackingEvent`**: `shipment` (FK), `external_event_id` (unique per shipment when set), `status`, `description`, `location`, `event_time`, `raw_payload` (JSON).
 
 ### 7. Returns, Exchanges & Refunds (`returns`)

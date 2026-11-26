@@ -59,7 +59,6 @@ urlpatterns = [
 
     # Signed Webhooks
     path('webhooks/viber', views_webhooks.viber_webhook_api, name='api_webhook_viber'),
-    path('webhooks/ninjavan', views_webhooks.ninjavan_webhook_api, name='api_webhook_ninjavan'),
 
     # Admin & Manager Operations
     path('admin/products', views_admin.admin_products_api, name='api_admin_products'),

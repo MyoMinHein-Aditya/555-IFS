@@ -204,7 +204,7 @@ class CartCouponAndCheckoutTests(BaseStoreTestCase):
 
 
 class MyanmarEndToEndWorkflowTests(BaseStoreTestCase):
-    def test_full_kbzpay_viber_ninjavan_return_refund_workflow(self):
+    def test_full_kbzpay_viber_delivery_return_refund_workflow(self):
         cust_headers = self.auth_headers('cust1@example.com')
         mgr_headers = self.auth_headers('mgr@example.com')
         admin_headers = self.auth_headers('admin@example.com')
@@ -288,11 +288,11 @@ class MyanmarEndToEndWorkflowTests(BaseStoreTestCase):
         r_bad_trans = self.client.post(f'/api/v1/admin/orders/{order_num}/status', data=json.dumps({'status': 'DELIVERED'}), content_type='application/json', **mgr_headers)
         self.assertEqual(r_bad_trans.status_code, 422)
 
-        # 7. Pack & Manual Ninja Van Shipment creation
+        # 7. Pack & Local Delivery Shipment creation
         self.assertEqual(self.client.post(f'/api/v1/admin/orders/{order_num}/status', data=json.dumps({'status': 'PACKED'}), content_type='application/json', **mgr_headers).status_code, 200)
         r_ship = self.client.post(
             f'/api/v1/admin/shipping/orders/{order_num}/shipments',
-            data=json.dumps({'booking_mode': 'MANUAL', 'tracking_id': 'NVMM12345678', 'delivery_cost': 2000, 'mark_shipped': True}),
+            data=json.dumps({'tracking_id': 'DLV-555-1234', 'delivery_cost': 2000, 'mark_shipped': True}),
             content_type='application/json',
             **mgr_headers,
         )
@@ -368,8 +368,8 @@ class MyanmarEndToEndWorkflowTests(BaseStoreTestCase):
         rv = self.client.post(f'/api/v1/admin/payments/{pay.id}/verify', data=json.dumps({'received_amount': 100000, 'transaction_reference': 'TX-LATE'}), content_type='application/json', **mgr_headers)
         self.assertEqual(rv.status_code, 422)
 
-    @override_settings(VIBER_WEBHOOK_SECRET='viber-test-secret', NINJAVAN_WEBHOOK_SECRET='nv-test-secret')
-    def test_webhooks_signature_and_idempotency(self):
+    @override_settings(VIBER_WEBHOOK_SECRET='viber-test-secret', VIBER_MANAGER_PHONE='+9595108541')
+    def test_viber_fixed_manager_number_and_webhook_idempotency(self):
         # 1. Viber invalid signature rejected, valid accepted, duplicate ignored
         v_body = json.dumps({'event': 'message', 'message_token': 'v-evt-1', 'sender': {'id': 'u1'}}).encode('utf-8')
         self.assertEqual(self.client.post('/api/v1/webhooks/viber', data=v_body, content_type='application/json', HTTP_X_VIBER_CONTENT_SIGNATURE='bad').status_code, 401)
@@ -380,26 +380,19 @@ class MyanmarEndToEndWorkflowTests(BaseStoreTestCase):
         r2 = self.client.post('/api/v1/webhooks/viber', data=v_body, content_type='application/json', HTTP_X_VIBER_CONTENT_SIGNATURE=v_sig)
         self.assertEqual(r2.json()['data']['status'], 'duplicate_ignored')
 
-        # 2. Ninja Van webhook signature & duplicate event prevention
+        # 2. Every manager Viber notification targets ONLY the fixed manager mobile number
         cust_headers = self.auth_headers('cust1@example.com')
-        mgr_headers = self.auth_headers('mgr@example.com')
         self.client.post('/api/v1/cart/items', data=json.dumps({'variant_id': self.variant.id, 'quantity': 1}), content_type='application/json', **cust_headers)
-        ro = self.client.post('/api/v1/checkout/place-order', data=json.dumps({
-            'customer_name': 'Ko Ko', 'customer_phone': '09777888999', 'payment_method': 'COD',
-            'shipping_address': {'recipient_name': 'Ko Ko', 'phone': '09777888999', 'township': 'Sanchaung', 'city': 'Yangon', 'address_line1': '88 Pyay Rd'},
-        }), content_type='application/json', **cust_headers)
+        with self.captureOnCommitCallbacks(execute=True):
+            ro = self.client.post('/api/v1/checkout/place-order', data=json.dumps({
+                'customer_name': 'Ko Ko', 'customer_phone': '09777888999', 'payment_method': 'COD',
+                'shipping_address': {'recipient_name': 'Ko Ko', 'phone': '09777888999', 'township': 'Sanchaung', 'city': 'Yangon', 'address_line1': '88 Pyay Rd'},
+            }), content_type='application/json', **cust_headers)
+        self.assertEqual(ro.status_code, 201)
         order_num = ro.json()['data']['order']['order_number']
-        self.client.post(f'/api/v1/admin/shipping/orders/{order_num}/shipments', data=json.dumps({'booking_mode': 'MANUAL', 'tracking_id': 'NVMM99990000'}), content_type='application/json', **mgr_headers)
-
-        import base64
-        nv_body = json.dumps({'tracking_id': 'NVMM99990000', 'status': 'DELIVERED', 'event_id': 'nv-ev-1', 'location': 'Yangon'}).encode('utf-8')
-        nv_sig = base64.b64encode(hmac.new(b'nv-test-secret', nv_body, hashlib.sha256).digest()).decode('utf-8')
-        self.assertEqual(self.client.post('/api/v1/webhooks/ninjavan', data=nv_body, content_type='application/json', HTTP_X_NINJAVAN_HMAC_SHA256='bad').status_code, 401)
-        rn1 = self.client.post('/api/v1/webhooks/ninjavan', data=nv_body, content_type='application/json', HTTP_X_NINJAVAN_HMAC_SHA256=nv_sig)
-        self.assertEqual(rn1.status_code, 200)
-        self.assertEqual(rn1.json()['data']['status'], 'processed')
-        rn2 = self.client.post('/api/v1/webhooks/ninjavan', data=nv_body, content_type='application/json', HTTP_X_NINJAVAN_HMAC_SHA256=nv_sig)
-        self.assertEqual(rn2.json()['data']['status'], 'duplicate_ignored')
+        vlogs = NotificationLog.objects.filter(order__order_number=order_num, channel=NotificationLog.CHANNEL_VIBER)
+        self.assertEqual(vlogs.count(), 1)
+        self.assertEqual(vlogs.first().recipient, '+9595108541')
 
 
 class StorefrontPagesAndAnalyticsTests(BaseStoreTestCase):
