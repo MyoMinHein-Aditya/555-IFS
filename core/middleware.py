@@ -1,4 +1,4 @@
-"""Security headers, CORS, and structured API exception handling middleware."""
+"""Security headers, CORS, CSRF exemption for Bearer/webhooks, and API exception handling."""
 
 import logging
 import uuid
@@ -12,7 +12,7 @@ logger = logging.getLogger('store.api')
 
 
 class ApiExceptionAndSecurityMiddleware:
-    """Catch AppError on /api/ routes and enforce security + optional CORS headers."""
+    """Handle Bearer CSRF bypass, CORS preflight, AppError mapping, and security headers."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -20,7 +20,14 @@ class ApiExceptionAndSecurityMiddleware:
     def __call__(self, request):
         request.request_id = uuid.uuid4().hex[:12]
 
-        # Handle CORS preflight if configured
+        # Bearer token clients and signed webhooks do not rely on ambient cookies
+        auth_header = request.META.get('HTTP_AUTHORIZATION', '')
+        if request.path.startswith('/api/') and (
+            auth_header.startswith('Bearer ')
+            or request.path.startswith('/api/v1/webhooks/')
+        ):
+            request._dont_enforce_csrf_checks = True
+
         origin = request.META.get('HTTP_ORIGIN', '')
         allowed_origins = getattr(settings, 'CORS_ALLOWED_ORIGINS', [])
         if request.method == 'OPTIONS' and origin and origin in allowed_origins:
@@ -65,5 +72,5 @@ class ApiExceptionAndSecurityMiddleware:
     def _apply_cors(response, origin: str):
         response['Access-Control-Allow-Origin'] = origin
         response['Access-Control-Allow-Credentials'] = 'true'
-        response['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, X-CSRFToken, Idempotency-Key'
+        response['Access-Control-Allow-Headers'] = 'Authorization, Content-Type, X-CSRFToken, Idempotency-Key, X-Cart-Session'
         response['Access-Control-Allow-Methods'] = 'GET, POST, PUT, PATCH, DELETE, OPTIONS'
