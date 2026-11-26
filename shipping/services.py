@@ -247,15 +247,16 @@ def add_tracking_update(
             return None
 
     try:
-        ev = ShipmentTrackingEvent.objects.create(
-            shipment=shipment,
-            external_event_id=external_event_id,
-            status=status,
-            description=description or status.replace('_', ' ').title(),
-            location=location,
-            event_time=timezone.now(),
-            raw_payload=raw_payload or {},
-        )
+        with transaction.atomic():
+            ev = ShipmentTrackingEvent.objects.create(
+                shipment=shipment,
+                external_event_id=external_event_id,
+                status=status,
+                description=description or status.replace('_', ' ').title(),
+                location=location,
+                event_time=timezone.now(),
+                raw_payload=raw_payload or {},
+            )
     except IntegrityError:
         return None
 

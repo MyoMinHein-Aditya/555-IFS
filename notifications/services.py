@@ -9,7 +9,7 @@ import urllib.error
 import urllib.request
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from core.exceptions import AuthenticationError, ValidationError
@@ -227,12 +227,13 @@ def process_viber_webhook(raw_body: bytes, signature_header: str) -> dict:
     sender_id = str((payload.get('sender') or {}).get('id', '') or payload.get('user_id', ''))
 
     try:
-        ViberWebhookEvent.objects.create(
-            event_id=event_id,
-            event_type=event_type,
-            sender_id=sender_id,
-            payload=payload,
-        )
+        with transaction.atomic():
+            ViberWebhookEvent.objects.create(
+                event_id=event_id,
+                event_type=event_type,
+                sender_id=sender_id,
+                payload=payload,
+            )
     except IntegrityError:
         return {'status': 'duplicate_ignored', 'event_id': event_id}
 
