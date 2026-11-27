@@ -9,9 +9,9 @@ class StoreSettings(models.Model):
     """Singleton store configuration for 555 Indian Fashion Store."""
 
     store_name = models.CharField(max_length=150, default='555 Indian Fashion Store')
-    store_phone = models.CharField(max_length=32, default='+9595108541')
+    store_phone = models.CharField(max_length=32, default='+959988072590')
     store_email = models.EmailField(blank=True, default='support@555fashionstore.mm')
-    store_viber_number = models.CharField(max_length=32, default='+9595108541')
+    store_viber_number = models.CharField(max_length=32, default='+959988072590')
     store_address = models.TextField(default='98 27th St, Yangon, Myanmar (Burma)')
     support_hours = models.CharField(max_length=100, default='9:00 AM - 7:00 PM')
     currency_code = models.CharField(max_length=10, default='MMK')

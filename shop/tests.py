@@ -379,7 +379,7 @@ class MyanmarEndToEndWorkflowTests(BaseStoreTestCase):
         rv = self.client.post(f'/api/v1/admin/payments/{pay.id}/verify', data=json.dumps({'received_amount': 100000, 'transaction_reference': 'TX-LATE'}), content_type='application/json', **mgr_headers)
         self.assertEqual(rv.status_code, 422)
 
-    @override_settings(VIBER_WEBHOOK_SECRET='viber-test-secret', VIBER_MANAGER_PHONE='+9595108541')
+    @override_settings(VIBER_WEBHOOK_SECRET='viber-test-secret', VIBER_MANAGER_PHONE='+959988072590')
     def test_viber_fixed_manager_number_and_webhook_idempotency(self):
         # 1. Viber invalid signature rejected, valid accepted, duplicate ignored
         v_body = json.dumps({'event': 'message', 'message_token': 'v-evt-1', 'sender': {'id': 'u1'}}).encode('utf-8')
@@ -403,7 +403,7 @@ class MyanmarEndToEndWorkflowTests(BaseStoreTestCase):
         order_num = ro.json()['data']['order']['order_number']
         vlogs = NotificationLog.objects.filter(order__order_number=order_num, channel=NotificationLog.CHANNEL_VIBER)
         self.assertEqual(vlogs.count(), 1)
-        self.assertEqual(vlogs.first().recipient, '+9595108541')
+        self.assertEqual(vlogs.first().recipient, '+959988072590')
 
 
 class StorefrontPagesAndAnalyticsTests(BaseStoreTestCase):
