@@ -723,14 +723,13 @@
                     `💰 စုစုပေါင်းကျသင့်ငွေ (Total Bill): ${formatNumber(order.grand_total)} MMK`,
                 ].join('\n');
 
-                const rawPhoneDigits = cleanViberNum.replace(/^\+/, '');
-                // Standard Viber URI schemes
-                // 1) viber://chat?number=%2B... (Mobile app & standard desktop)
-                // 2) viber://contact?number=%2B... (Alternative contact opener)
-                // 3) viber://pa?chatURI=... (Public account)
+                const rawPhoneDigits = cleanViberNum.replace(/[^\d]/g, '');
+                // 1) Official viber.me click-to-chat URL with ?draft= parameter
+                const viberMeUrl = `https://viber.me/${encodeURIComponent(rawPhoneDigits)}?draft=${encodeURIComponent(viberOrderMessage)}`;
+                
+                // 2) Direct desktop & mobile deep links
                 const viberDeepLinkWithDraft = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&draft=${encodeURIComponent(viberOrderMessage)}`;
-                const viberDeepLinkSimple = `viber://chat?number=${encodeURIComponent(cleanViberNum)}`;
-                const viberDeepLinkNoPlus = `viber://chat?number=${encodeURIComponent(rawPhoneDigits)}`;
+                const viberForwardUrl = `viber://forward?text=${encodeURIComponent(viberOrderMessage)}`;
 
                 // Show preview box on checkout completion dialog
                 const previewBox = document.getElementById('viber-order-preview-box');
@@ -776,33 +775,22 @@
 
                 const viberLink = document.getElementById('viber-chat-order-link');
                 if (viberLink) {
-                    viberLink.href = viberDeepLinkWithDraft;
+                    viberLink.href = viberMeUrl;
                     viberLink.onclick = (ev) => {
                         handleCopy();
-                        // Try opening primary scheme; if prevented by browser security on desktop, provide fallback
-                        window.location.href = viberDeepLinkWithDraft;
+                        // Open viber.me in new tab which launches the app with the draft prefilled
+                        window.open(viberMeUrl, '_blank');
+                        ev.preventDefault();
                     };
                 }
 
                 // Automatically copy to clipboard right away
                 handleCopy();
 
-                // Attempt to launch Viber protocol via hidden iframe or window location
+                // Attempt to launch Viber using viber.me click-to-chat
                 try {
-                    const ifr = document.createElement('iframe');
-                    ifr.style.display = 'none';
-                    ifr.src = viberDeepLinkWithDraft;
-                    document.body.appendChild(ifr);
-                    setTimeout(() => {
-                        try { document.body.removeChild(ifr); } catch (_) {}
-                    }, 2000);
-                } catch (_) {
-                    try {
-                        window.location.href = viberDeepLinkWithDraft;
-                    } catch (err) {
-                        console.log('Direct Viber redirection failed', err);
-                    }
-                }
+                    window.location.href = viberDeepLinkWithDraft;
+                } catch (_) {}
 
                 const kbzBox = document.getElementById('kbzpay-instructions-box');
                 if (order.payment_method === 'KBZPAY' && kbzBox) {
