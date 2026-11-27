@@ -647,29 +647,80 @@
                 const viberNum = document.body.dataset.viberNumber || '+959988072590';
                 const cleanViberNum = viberNum.replace(/[^\d+]/g, '');
 
-                // Format comprehensive order details message for manager chat
+                // Format comprehensive order details message for manager chat with Burmese address and labels
                 const addr = order.shipping_address || {};
-                const addrParts = [
-                    addr.address_line1,
-                    addr.township,
-                    addr.city,
-                    addr.state_region
-                ].filter(Boolean).join(', ') || 'N/A';
+
+                // Map English cities/townships to Burmese
+                const burmeseCityMap = {
+                    'Yangon': 'ရန်ကုန်မြို့',
+                    'Mandalay': 'မန္တလေးမြို့',
+                    'Naypyidaw': 'နေပြည်တော်',
+                    'Bago': 'ပဲခူးမြို့',
+                    'Taunggyi': 'တောင်ကြီးမြို့',
+                    'Mawlamyine': 'မော်လမြိုင်မြို့',
+                    'Pathein': 'ပုသိမ်မြို့',
+                    'Monywa': 'မုံရွာမြို့',
+                    'Meiktila': 'မိတ္ထီလာမြို့',
+                    'Pyin Oo Lwin': 'ပြင်ဦးလွင်မြို့'
+                };
+
+                const burmeseTownshipMap = {
+                    'Bahan': 'ဗဟန်းမြို့နယ်',
+                    'Hlaing': 'လှိုင်မြို့နယ်',
+                    'Kamayut': 'ကမာရွတ်မြို့နယ်',
+                    'Kyauktada': 'ကျောက်တံတားမြို့နယ်',
+                    'Latha': 'လသာမြို့နယ်',
+                    'Lanmadaw': 'လမ်းမတော်မြို့နယ်',
+                    'Pabedan': 'ပန်းဘဲတန်းမြို့နယ်',
+                    'Sanchaung': 'စမ်းချောင်းမြို့နယ်',
+                    'Thingangyun': 'သင်္ဃန်းကျွန်းမြို့နယ်',
+                    'Yankin': 'ရန်ကင်းမြို့နယ်',
+                    'Dagon': 'ဒဂုံမြို့နယ်',
+                    'Mayangone': 'မရမ်းကုန်းမြို့နယ်',
+                    'Tamwe': 'တာမွေမြို့နယ်',
+                    'Chanayethazan': 'ချမ်းအေးသာစံမြို့နယ်',
+                    'Mahaaungmyay': 'မဟာအောင်မြေမြို့နယ်',
+                    'Aungmyethazan': 'အောင်မြေသာစံမြို့နယ်',
+                    'Chanmyathazi': 'ချမ်းမြသာစည်မြို့နယ်',
+                    'Pyigyitagon': 'ပြည်ကြီးတံခွန်မြို့နယ်',
+                    'Zabuthiri': 'ဇမ္ဗူသီရိမြို့နယ်',
+                    'Ottarathiri': 'ဥတ္တရသီရိမြို့နယ်',
+                    'Dekkhinathiri': 'ဒက္ခိဏသီရိမြို့နယ်',
+                    'Pobbathiri': 'ပုဗ္ဗသီရိမြို့နယ်'
+                };
+
+                const rawLine1 = String(addr.address_line1 || '').trim();
+                const rawTownship = String(addr.township || '').trim();
+                const rawCity = String(addr.city || '').trim();
+
+                const burmeseTownship = burmeseTownshipMap[rawTownship] || (rawTownship ? (rawTownship.includes('မြို့နယ်') ? rawTownship : `${rawTownship}မြို့နယ်`) : '');
+                const burmeseCity = burmeseCityMap[rawCity] || (rawCity ? (rawCity.includes('မြို့') ? rawCity : `${rawCity}မြို့`) : '');
+
+                const burmeseAddressParts = [rawLine1, burmeseTownship, burmeseCity].filter(Boolean);
+                const burmeseAddressText = burmeseAddressParts.length > 0 ? burmeseAddressParts.join('၊ ') : 'လိပ်စာ မရှိပါ';
+
+                // Payment method in Burmese
+                const paymentMethodMap = {
+                    'COD': 'ပစ္စည်းရောက်ငွေချေ (Cash on Delivery)',
+                    'KBZPAY': 'KBZPay (ကေဘီဇက်ပေး)',
+                    'BANK_TRANSFER': 'ဘဏ်လွှဲငွေချေခြင်း'
+                };
+                const burmesePaymentMethod = paymentMethodMap[order.payment_method] || order.payment_method;
 
                 const itemsSummary = (order.items || []).map((it, idx) => {
                     const variantInfo = it.variant ? ` (${it.variant.color || ''} / ${it.variant.size || ''})` : '';
-                    return `${idx + 1}. ${it.product_name}${variantInfo} x ${it.quantity} - ${formatNumber(it.line_total)} MMK`;
+                    return `${idx + 1}. ${it.product_name}${variantInfo} x ${it.quantity} = ${formatNumber(it.line_total)} MMK`;
                 }).join('\n');
 
                 const viberOrderMessage = [
-                    `🛍️ NEW ORDER #${order.order_number}`,
-                    `👤 Customer: ${order.customer_name}`,
-                    `📞 Phone: ${order.customer_phone}`,
-                    `📍 Address: ${addrParts}`,
-                    `💳 Payment Method: ${order.payment_method}`,
-                    `📦 Items:`,
+                    `🛍️ အော်ဒါအမှတ် (Order Number): #${order.order_number}`,
+                    `👤 ဝယ်ယူသူအမည် (Customer Name): ${order.customer_name}`,
+                    `📞 ဆက်သွယ်ရန်ဖုန်း (Phone): ${order.customer_phone}`,
+                    `📍 ပို့ဆောင်ရမည့်လိပ်စာ (Address): ${burmeseAddressText}`,
+                    `💳 ငွေပေးချေမှုပုံစံ (Payment Method): ${burmesePaymentMethod}`,
+                    `📦 မှာယူထားသောပစ္စည်းများ (Products):`,
                     itemsSummary,
-                    `💰 Total Bill: ${formatNumber(order.grand_total)} MMK`,
+                    `💰 စုစုပေါင်းကျသင့်ငွေ (Total Bill): ${formatNumber(order.grand_total)} MMK`,
                 ].join('\n');
 
                 const viberDeepLink = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&draft=${encodeURIComponent(viberOrderMessage)}`;
