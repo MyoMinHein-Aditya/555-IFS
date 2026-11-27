@@ -724,12 +724,13 @@
                 ].join('\n');
 
                 const rawPhoneDigits = cleanViberNum.replace(/[^\d]/g, '');
-                // 1) Official viber.me click-to-chat URL with ?draft= parameter
-                const viberMeUrl = `https://viber.me/${encodeURIComponent(rawPhoneDigits)}?draft=${encodeURIComponent(viberOrderMessage)}`;
-                
-                // 2) Direct desktop & mobile deep links
-                const viberDeepLinkWithDraft = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&draft=${encodeURIComponent(viberOrderMessage)}`;
-                const viberForwardUrl = `viber://forward?text=${encodeURIComponent(viberOrderMessage)}`;
+                const encodedMsg = encodeURIComponent(viberOrderMessage);
+
+                // Different Viber clients across Android, iOS, and Desktop recognize different prefill query params:
+                // Android & iOS often parse text= or draft=; Desktop often prefers text= or viber.me
+                const viberCombinedLink = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&text=${encodedMsg}&draft=${encodedMsg}`;
+                const viberForwardUrl = `viber://forward?text=${encodedMsg}`;
+                const viberMeUrl = `https://viber.me/${encodeURIComponent(rawPhoneDigits)}?text=${encodedMsg}&draft=${encodedMsg}`;
 
                 // Show preview box on checkout completion dialog
                 const previewBox = document.getElementById('viber-order-preview-box');
@@ -775,21 +776,19 @@
 
                 const viberLink = document.getElementById('viber-chat-order-link');
                 if (viberLink) {
-                    viberLink.href = viberMeUrl;
+                    viberLink.href = viberCombinedLink;
                     viberLink.onclick = (ev) => {
                         handleCopy();
-                        // Open viber.me in new tab which launches the app with the draft prefilled
-                        window.open(viberMeUrl, '_blank');
-                        ev.preventDefault();
+                        window.location.href = viberCombinedLink;
                     };
                 }
 
                 // Automatically copy to clipboard right away
                 handleCopy();
 
-                // Attempt to launch Viber using viber.me click-to-chat
+                // Attempt to launch Viber using combined deep link
                 try {
-                    window.location.href = viberDeepLinkWithDraft;
+                    window.location.href = viberCombinedLink;
                 } catch (_) {}
 
                 const kbzBox = document.getElementById('kbzpay-instructions-box');
