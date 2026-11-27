@@ -386,7 +386,7 @@
                 </div>
                 <div class="post-order-actions">
                     <a id="track-created-order-link" href="{% url 'shop:order_track' %}" class="btn btn-outline">Track This Order</a>
-                    <a id="viber-chat-order-link" href="viber://chat?number=%2B9595108541" class="btn btn-accent" target="_blank">Contact Store on Viber</a>
+                    <a id="viber-chat-order-link" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}" class="btn btn-accent" target="_blank">Contact Store on Viber</a>
                 </div>
             </div>
         </div>

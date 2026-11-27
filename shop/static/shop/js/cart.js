@@ -644,9 +644,55 @@
                 const trackLink = document.getElementById('track-created-order-link');
                 if (trackLink) trackLink.href = `/orders/track/?order=${encodeURIComponent(order.order_number)}`;
 
-                const viberNum = document.body.dataset.viberNumber || '+9595108541';
+                const viberNum = document.body.dataset.viberNumber || '+959988072590';
+                const cleanViberNum = viberNum.replace(/[^\d+]/g, '');
+
+                // Format comprehensive order details message for manager chat
+                const addr = order.shipping_address || {};
+                const addrParts = [
+                    addr.address_line1,
+                    addr.township,
+                    addr.city,
+                    addr.state_region
+                ].filter(Boolean).join(', ') || 'N/A';
+
+                const itemsSummary = (order.items || []).map((it, idx) => {
+                    const variantInfo = it.variant ? ` (${it.variant.color || ''} / ${it.variant.size || ''})` : '';
+                    return `${idx + 1}. ${it.product_name}${variantInfo} x ${it.quantity} - ${formatNumber(it.line_total)} MMK`;
+                }).join('\n');
+
+                const viberOrderMessage = [
+                    `🛍️ NEW ORDER #${order.order_number}`,
+                    `👤 Customer: ${order.customer_name}`,
+                    `📞 Phone: ${order.customer_phone}`,
+                    `📍 Address: ${addrParts}`,
+                    `💳 Payment Method: ${order.payment_method}`,
+                    `📦 Items:`,
+                    itemsSummary,
+                    `💰 Total Bill: ${formatNumber(order.grand_total)} MMK`,
+                ].join('\n');
+
+                const viberDeepLink = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&draft=${encodeURIComponent(viberOrderMessage)}`;
+                const viberWebForward = `viber://forward?text=${encodeURIComponent(viberOrderMessage)}`;
+
                 const viberLink = document.getElementById('viber-chat-order-link');
-                if (viberLink) viberLink.href = `viber://chat?number=${encodeURIComponent(viberNum)}`;
+                if (viberLink) {
+                    viberLink.href = viberDeepLink;
+                    viberLink.textContent = 'Send Order to Manager on Viber';
+                    viberLink.onclick = () => {
+                        // Copy details to clipboard as fallback so customer can paste directly if draft isn't pre-populated by their Viber version
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            navigator.clipboard.writeText(viberOrderMessage).catch(() => {});
+                        }
+                    };
+                }
+
+                // Automatically trigger opening Viber with pre-filled order details
+                try {
+                    window.location.href = viberDeepLink;
+                } catch (err) {
+                    console.log('Direct Viber redirection failed', err);
+                }
 
                 const kbzBox = document.getElementById('kbzpay-instructions-box');
                 if (order.payment_method === 'KBZPAY' && kbzBox) {
