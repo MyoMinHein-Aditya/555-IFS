@@ -386,7 +386,13 @@
                 </div>
                 <div class="post-order-actions">
                     <a id="track-created-order-link" href="{% url 'shop:order_track' %}" class="btn btn-outline">Track This Order</a>
-                    <a id="viber-chat-order-link" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}" class="btn btn-accent" target="_blank">Contact Store on Viber</a>
+                    <a id="viber-chat-order-link" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}" class="btn btn-accent" target="_blank" style="background:#7360f2; border-color:#7360f2; color:#fff;">📱 Open in Viber</a>
+                    <button type="button" id="copy-viber-order-btn" class="btn btn-primary" style="flex:1 1 100%; margin-top:6px;">📋 Copy Order Details</button>
+                </div>
+                <div id="viber-order-preview-box" style="margin-top:14px; padding:12px; background:var(--bg-white); border:1px solid var(--border-color); border-radius:10px; font-size:0.85rem; line-height:1.6;" hidden>
+                    <div style="font-weight:700; color:var(--deep-burgundy); margin-bottom:6px;">💬 Viber သို့ ပေးပို့မည့် အော်ဒါအချက်အလက်များ:</div>
+                    <pre id="viber-order-text-content" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; background:var(--warm-ivory); padding:10px; border-radius:6px; font-size:0.82rem; margin:0;"></pre>
+                    <div id="viber-copy-status" style="margin-top:6px; color:#2e7d32; font-weight:600; font-size:0.8rem;" hidden>✅ အချက်အလက်များ ကူးယူပြီးပါပြီ (Copied to Clipboard!) Viber တွင် Paste လုပ်၍ ပို့နိုင်ပါသည်။</div>
                 </div>
             </div>
         </div>

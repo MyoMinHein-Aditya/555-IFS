@@ -723,26 +723,85 @@
                     `💰 စုစုပေါင်းကျသင့်ငွေ (Total Bill): ${formatNumber(order.grand_total)} MMK`,
                 ].join('\n');
 
-                const viberDeepLink = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&draft=${encodeURIComponent(viberOrderMessage)}`;
-                const viberWebForward = `viber://forward?text=${encodeURIComponent(viberOrderMessage)}`;
+                const rawPhoneDigits = cleanViberNum.replace(/^\+/, '');
+                // Standard Viber URI schemes
+                // 1) viber://chat?number=%2B... (Mobile app & standard desktop)
+                // 2) viber://contact?number=%2B... (Alternative contact opener)
+                // 3) viber://pa?chatURI=... (Public account)
+                const viberDeepLinkWithDraft = `viber://chat?number=${encodeURIComponent(cleanViberNum)}&draft=${encodeURIComponent(viberOrderMessage)}`;
+                const viberDeepLinkSimple = `viber://chat?number=${encodeURIComponent(cleanViberNum)}`;
+                const viberDeepLinkNoPlus = `viber://chat?number=${encodeURIComponent(rawPhoneDigits)}`;
+
+                // Show preview box on checkout completion dialog
+                const previewBox = document.getElementById('viber-order-preview-box');
+                const textContent = document.getElementById('viber-order-text-content');
+                const copyBtn = document.getElementById('copy-viber-order-btn');
+                const copyStatus = document.getElementById('viber-copy-status');
+
+                if (previewBox && textContent) {
+                    previewBox.hidden = false;
+                    textContent.textContent = viberOrderMessage;
+                }
+
+                const handleCopy = () => {
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(viberOrderMessage).then(() => {
+                            if (copyStatus) copyStatus.hidden = false;
+                        }).catch(() => {
+                            fallbackCopyText(viberOrderMessage);
+                        });
+                    } else {
+                        fallbackCopyText(viberOrderMessage);
+                    }
+                };
+
+                const fallbackCopyText = (str) => {
+                    const el = document.createElement('textarea');
+                    el.value = str;
+                    el.setAttribute('readonly', '');
+                    el.style.position = 'absolute';
+                    el.style.left = '-9999px';
+                    document.body.appendChild(el);
+                    el.select();
+                    try {
+                        document.execCommand('copy');
+                        if (copyStatus) copyStatus.hidden = false;
+                    } catch (_) {}
+                    document.body.removeChild(el);
+                };
+
+                if (copyBtn) {
+                    copyBtn.onclick = handleCopy;
+                }
 
                 const viberLink = document.getElementById('viber-chat-order-link');
                 if (viberLink) {
-                    viberLink.href = viberDeepLink;
-                    viberLink.textContent = 'Send Order to Manager on Viber';
-                    viberLink.onclick = () => {
-                        // Copy details to clipboard as fallback so customer can paste directly if draft isn't pre-populated by their Viber version
-                        if (navigator.clipboard && navigator.clipboard.writeText) {
-                            navigator.clipboard.writeText(viberOrderMessage).catch(() => {});
-                        }
+                    viberLink.href = viberDeepLinkWithDraft;
+                    viberLink.onclick = (ev) => {
+                        handleCopy();
+                        // Try opening primary scheme; if prevented by browser security on desktop, provide fallback
+                        window.location.href = viberDeepLinkWithDraft;
                     };
                 }
 
-                // Automatically trigger opening Viber with pre-filled order details
+                // Automatically copy to clipboard right away
+                handleCopy();
+
+                // Attempt to launch Viber protocol via hidden iframe or window location
                 try {
-                    window.location.href = viberDeepLink;
-                } catch (err) {
-                    console.log('Direct Viber redirection failed', err);
+                    const ifr = document.createElement('iframe');
+                    ifr.style.display = 'none';
+                    ifr.src = viberDeepLinkWithDraft;
+                    document.body.appendChild(ifr);
+                    setTimeout(() => {
+                        try { document.body.removeChild(ifr); } catch (_) {}
+                    }, 2000);
+                } catch (_) {
+                    try {
+                        window.location.href = viberDeepLinkWithDraft;
+                    } catch (err) {
+                        console.log('Direct Viber redirection failed', err);
+                    }
                 }
 
                 const kbzBox = document.getElementById('kbzpay-instructions-box');
