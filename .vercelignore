@@ -1,0 +1,7 @@
+venv/
+screenshots/
+db.sqlite3
+.env
+555 Credentials.txt
+.claude/
+__pycache__/

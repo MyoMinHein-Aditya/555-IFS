@@ -4,6 +4,7 @@ Configured via environment variables with safe development defaults.
 """
 
 import os
+import urllib.parse
 from pathlib import Path
 from core.env import env_bool, env_int, env_list, env_str, load_dotenv
 
@@ -23,6 +24,23 @@ ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS', ['localhost', '127.0.0.1', 'tes
 CSRF_TRUSTED_ORIGINS = env_list('CSRF_TRUSTED_ORIGINS', [])
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS', [])
 STORE_BASE_URL = env_str('STORE_BASE_URL', 'http://127.0.0.1:8000')
+
+# --- Vercel -------------------------------------------------------------------
+# Vercel sets VERCEL=1 plus the deployment's own hostnames; trust exactly those
+# (production alias, branch alias and the unique deployment URL), nothing broader.
+ON_VERCEL = env_bool('VERCEL', False)
+if ON_VERCEL:
+    _vercel_hosts = [
+        h for h in (
+            env_str('VERCEL_PROJECT_PRODUCTION_URL'), env_str('VERCEL_BRANCH_URL'), env_str('VERCEL_URL'),
+        ) if h
+    ]
+    ALLOWED_HOSTS = list(dict.fromkeys(ALLOWED_HOSTS + _vercel_hosts))
+    CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(CSRF_TRUSTED_ORIGINS + [f'https://{h}' for h in _vercel_hosts]))
+    if not env_str('STORE_BASE_URL') and env_str('VERCEL_PROJECT_PRODUCTION_URL'):
+        STORE_BASE_URL = f"https://{env_str('VERCEL_PROJECT_PRODUCTION_URL')}"
+    # Vercel terminates TLS and forwards the original scheme in this header.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -47,6 +65,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'core.middleware.ApiExceptionAndSecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -76,8 +95,26 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'store_backend.wsgi.application'
 
+DATABASE_URL = env_str('DATABASE_URL')
 DB_ENGINE = env_str('DB_ENGINE', '').lower()
-if DB_ENGINE in ('postgres', 'postgresql', 'django.db.backends.postgresql'):
+if DATABASE_URL:
+    # e.g. Supabase pooler: postgresql://postgres.<ref>:<password>@<host>:6543/postgres
+    _db = urllib.parse.urlparse(DATABASE_URL)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _db.path.lstrip('/') or 'postgres',
+            'USER': urllib.parse.unquote(_db.username or ''),
+            'PASSWORD': urllib.parse.unquote(_db.password or ''),
+            'HOST': _db.hostname or '',
+            'PORT': str(_db.port or 5432),
+            # Serverless + transaction pooler: no persistent connections, no server-side cursors.
+            'CONN_MAX_AGE': 0,
+            'DISABLE_SERVER_SIDE_CURSORS': True,
+            'OPTIONS': {'sslmode': env_str('DB_SSLMODE', 'require')},
+        }
+    }
+elif DB_ENGINE in ('postgres', 'postgresql', 'django.db.backends.postgresql'):
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -122,6 +159,29 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 MEDIA_URL = '/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+# Static files are served by WhiteNoise. Using the finders means no `collectstatic`
+# build step is needed (the serverless bundle contains the app's static folders).
+WHITENOISE_USE_FINDERS = True
+WHITENOISE_MAX_AGE = 0 if DEBUG else 86400
+
+# Uploaded files: Supabase Storage when configured (Vercel's disk is read-only),
+# otherwise the local media/ folder.
+SUPABASE_URL = env_str('SUPABASE_URL')
+SUPABASE_SERVICE_ROLE_KEY = env_str('SUPABASE_SERVICE_ROLE_KEY')
+SUPABASE_PUBLIC_BUCKET = env_str('SUPABASE_PUBLIC_BUCKET', 'public-media')
+SUPABASE_PRIVATE_BUCKET = env_str('SUPABASE_PRIVATE_BUCKET', 'private-media')
+SUPABASE_PRIVATE_PREFIXES = ('payment_proofs/', 'returns/')
+SUPABASE_SIGNED_URL_SECONDS = env_int('SUPABASE_SIGNED_URL_SECONDS', 3600)
+
+STORAGES = {
+    'default': {
+        'BACKEND': 'core.supabase_storage.SupabaseStorage'
+        if (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY)
+        else 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
