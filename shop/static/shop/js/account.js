@@ -1,213 +1,196 @@
-/* Customer Account, Addresses, Wishlist & Orders UI */
+/* ==========================================================================
+   555 Store — customer account: sign in / register, orders, wishlist,
+   addresses, profile, alerts
+   ========================================================================== */
 (function () {
-    function getCookie(name) {
-        const m = document.cookie.match(new RegExp('(^|; )' + name + '=([^;]+)'));
-        return m ? decodeURIComponent(m[2]) : '';
-    }
-    function esc(s) {
-        return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    }
-    function fmt(n) {
-        return Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    }
-    async function api(url, opts = {}) {
-        const headers = opts.headers ? { ...opts.headers } : {};
-        if (!(opts.body instanceof FormData) && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
-        const csrf = getCookie('csrftoken');
-        if (csrf) headers['X-CSRFToken'] = csrf;
-        const r = await fetch(url, { credentials: 'same-origin', ...opts, headers });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.success === false) throw new Error(j?.error?.message || `Error ${r.status}`);
-        return j;
+    'use strict';
+    const { api, esc, ks, bi, biText, statusBadge, paymentMethod, dateTime, toast, toastError } = window.Store;
+    const $ = (id) => document.getElementById(id);
+    const CANCELLABLE = ['PENDING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAYMENT_VERIFICATION', 'CONFIRMED'];
+
+    function emptyState(en, my, action = '') {
+        return `<div class="card empty">${bi(en, my)}${action}</div>`;
     }
 
-    document.addEventListener('DOMContentLoaded', async () => {
-        const authSec = document.getElementById('auth-section');
-        const acctSec = document.getElementById('account-section');
-
-        async function loadAccount() {
-            try {
-                const me = await api('/api/v1/auth/me');
-                const u = me.data.user;
-                authSec.hidden = true;
-                acctSec.hidden = false;
-                document.getElementById('acct-welcome').textContent = `Welcome, ${u.full_name}`;
-                document.getElementById('acct-email-line').textContent = `${u.email} • ${u.phone || 'No phone set'}`;
-                document.getElementById('prof-first').value = u.first_name || '';
-                document.getElementById('prof-last').value = u.last_name || '';
-                document.getElementById('prof-phone').value = u.phone || '';
-                document.getElementById('prof-lang').value = u.preferred_language || 'en';
-                await Promise.all([loadOrders(), loadWishlist(), loadAddresses(), loadNotifications()]);
-            } catch (_) {
-                authSec.hidden = false;
-                acctSec.hidden = true;
-            }
+    async function loadOrders() {
+        const box = $('tab-orders');
+        const orders = (await api('/api/v1/orders')).data.orders || [];
+        if (!orders.length) {
+            box.innerHTML = emptyState('No orders yet', 'အော်ဒါ မရှိသေးပါ', `<a href="/" class="btn btn--outline">${bi('Start shopping', 'ဈေးဝယ်ရန်')}</a>`);
+            return;
         }
-
-        async function loadOrders() {
-            const box = document.getElementById('tab-orders');
-            const res = await api('/api/v1/orders');
-            const orders = res.data.orders || [];
-            if (!orders.length) {
-                box.innerHTML = '<p>You have not placed any orders yet.</p>';
-                return;
-            }
-            box.innerHTML = orders.map((o) => `
-                <div class="order-card">
-                    <div class="order-card-top">
-                        <strong>Order #${esc(o.order_number)}</strong>
-                        <span class="status-pill">${esc(o.order_status)}</span>
-                    </div>
-                    <p>Total: <strong>${fmt(o.grand_total)} MMK</strong> • Payment: ${esc(o.payment_method)} (${esc(o.payment_status)})</p>
-                    <div class="order-card-actions">
-                        <a href="/orders/track/?order=${encodeURIComponent(o.order_number)}" class="btn btn-outline" style="flex:0 0 auto;">Track / Pay / Invoice</a>
-                        ${['PENDING_PAYMENT', 'PAYMENT_SUBMITTED', 'PAYMENT_VERIFICATION', 'CONFIRMED'].includes(o.order_status)
-                            ? `<button type="button" class="btn btn-outline btn-danger-brand js-cancel-order" data-order="${esc(o.order_number)}" style="flex:0 0 auto;">Cancel Order</button>`
-                            : ''}
-                    </div>
-                </div>
-            `).join('');
-            box.querySelectorAll('.js-cancel-order').forEach((btn) => {
-                btn.addEventListener('click', async () => {
-                    if (!confirm(`Cancel Order #${btn.dataset.order}?`)) return;
-                    try {
-                        await api(`/api/v1/orders/${encodeURIComponent(btn.dataset.order)}/cancel`, {
-                            method: 'POST',
-                            body: JSON.stringify({ reason: 'Customer cancelled via account' }),
-                        });
-                        await loadOrders();
-                    } catch (err) {
-                        alert(err.message);
-                    }
-                });
-            });
-        }
-
-        async function loadWishlist() {
-            const box = document.getElementById('tab-wishlist');
-            const res = await api('/api/v1/wishlist');
-            const items = res.data.items || [];
-            if (!items.length) {
-                box.innerHTML = '<p>Your wishlist is empty.</p>';
-                return;
-            }
-            box.innerHTML = items.map((w) => `
-                <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        box.innerHTML = orders.map((o) => `
+            <article class="list-item">
+                <div class="list-item-top">
                     <div>
-                        <strong>${esc(w.product_name)}</strong>
-                        <div>${fmt(w.price)} MMK • ${w.is_available ? 'In Stock' : 'Unavailable'}</div>
+                        <p class="list-item-title">#${esc(o.order_number)}</p>
+                        <p class="list-item-meta">${esc(dateTime(o.created_at))}</p>
                     </div>
-                    <div style="display:flex;gap:8px;">
-                        <button type="button" class="btn btn-primary js-move-cart" data-id="${w.product_id}" ${!w.is_available ? 'disabled' : ''}>Move to Bag</button>
-                        <button type="button" class="btn btn-outline js-rm-wish" data-id="${w.product_id}">Remove</button>
-                    </div>
+                    ${statusBadge(o.order_status)}
                 </div>
-            `).join('');
-            box.querySelectorAll('.js-move-cart').forEach((b) => b.addEventListener('click', async () => {
-                await api(`/api/v1/wishlist/items/${b.dataset.id}/move-to-cart`, { method: 'POST', body: '{}' });
-                await loadWishlist();
-                alert('Moved to shopping bag!');
-            }));
-            box.querySelectorAll('.js-rm-wish').forEach((b) => b.addEventListener('click', async () => {
-                await api(`/api/v1/wishlist/items/${b.dataset.id}`, { method: 'DELETE' });
-                await loadWishlist();
-            }));
-        }
+                <p class="list-item-meta">${paymentMethod(o.payment_method)} · <strong class="price">${ks(o.grand_total)}</strong></p>
+                <div class="btn-row">
+                    <a href="/orders/track/?order=${encodeURIComponent(o.order_number)}" class="btn btn--outline btn--sm">${bi('Details & payment', 'အသေးစိတ်နှင့် ငွေပေးချေရန်')}</a>
+                    ${CANCELLABLE.includes(o.order_status)
+                        ? `<button type="button" class="btn btn--danger btn--sm js-cancel-order" data-order="${esc(o.order_number)}">${bi('Cancel order', 'အော်ဒါ ပယ်ဖျက်မည်')}</button>`
+                        : ''}
+                </div>
+            </article>`).join('');
+    }
 
-        async function loadAddresses() {
-            const box = document.getElementById('addresses-list');
-            const res = await api('/api/v1/addresses');
-            const addrs = res.data.addresses || [];
-            box.innerHTML = addrs.length ? addrs.map((a) => `
-                <div class="order-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+    async function loadWishlist() {
+        const box = $('tab-wishlist');
+        const items = (await api('/api/v1/wishlist')).data.items || [];
+        if (!items.length) {
+            box.innerHTML = emptyState('Your wishlist is empty', 'နှစ်သက်စာရင်းတွင် ပစ္စည်း မရှိသေးပါ');
+            return;
+        }
+        box.innerHTML = items.map((w) => `
+            <article class="list-item">
+                <div class="list-item-top">
                     <div>
-                        <strong>${esc(a.label)}</strong> ${a.is_default ? '<span class="status-pill">Default</span>' : ''}
-                        <div>${esc(a.recipient_name)} • ${esc(a.phone)}</div>
-                        <div>${esc(a.address_line1)}, ${esc(a.township)}, ${esc(a.city)}</div>
+                        <p class="list-item-title">${esc(w.product_name)}</p>
+                        <p class="list-item-meta"><strong class="price">${ks(w.price)}</strong> · ${w.is_available ? bi('In stock', 'ပစ္စည်း ရှိသည်') : bi('Unavailable', 'မရနိုင်ပါ')}</p>
                     </div>
-                    <button type="button" class="btn btn-outline js-del-addr" data-id="${a.id}" style="flex:0 0 auto;">Delete</button>
                 </div>
-            `).join('') : '<p>No saved addresses yet.</p>';
-            box.querySelectorAll('.js-del-addr').forEach((b) => b.addEventListener('click', async () => {
-                await api(`/api/v1/addresses/${b.dataset.id}`, { method: 'DELETE' });
-                await loadAddresses();
-            }));
-        }
-
-        async function loadNotifications() {
-            const box = document.getElementById('tab-notifications');
-            const res = await api('/api/v1/notifications');
-            const list = res.data.notifications || [];
-            box.innerHTML = list.length ? list.map((n) => `
-                <div class="order-card">
-                    <strong>${esc(n.title)}</strong> <small>${new Date(n.created_at).toLocaleString()}</small>
-                    <p>${esc(n.message)}</p>
+                <div class="btn-row">
+                    <button type="button" class="btn btn--primary btn--sm js-move-cart" data-id="${w.product_id}" ${!w.is_available ? 'disabled' : ''}>${bi('Move to bag', 'ခြင်းထဲ ရွှေ့မည်')}</button>
+                    <button type="button" class="btn btn--outline btn--sm js-rm-wish" data-id="${w.product_id}">${bi('Remove', 'ဖယ်ရှားမည်')}</button>
                 </div>
-            `).join('') : '<p>No alerts yet.</p>';
+            </article>`).join('');
+    }
+
+    async function loadAddresses() {
+        const box = $('addresses-list');
+        const addrs = (await api('/api/v1/addresses')).data.addresses || [];
+        box.innerHTML = addrs.length ? addrs.map((a) => `
+            <article class="list-item">
+                <div class="list-item-top">
+                    <p class="list-item-title">${esc(a.label)} ${a.is_default ? `<span class="status status--ok"><span>Default</span><span lang="my">ပုံသေ</span></span>` : ''}</p>
+                    <button type="button" class="link-btn js-del-addr" data-id="${a.id}">Delete · ဖျက်မည်</button>
+                </div>
+                <p class="list-item-meta">${esc(a.recipient_name)} · ${esc(a.phone)}</p>
+                <p class="list-item-meta">${esc([a.address_line1, a.township, a.city].filter(Boolean).join(', '))}</p>
+            </article>`).join('') : emptyState('No saved addresses', 'သိမ်းထားသော လိပ်စာ မရှိသေးပါ');
+    }
+
+    async function loadNotifications() {
+        const box = $('tab-notifications');
+        const list = (await api('/api/v1/notifications')).data.notifications || [];
+        box.innerHTML = list.length ? list.map((n) => `
+            <article class="list-item">
+                <p class="list-item-title">${esc(n.title)}</p>
+                <p>${esc(n.message)}</p>
+                <p class="list-item-meta">${esc(dateTime(n.created_at))}</p>
+            </article>`).join('') : emptyState('No alerts yet', 'အသိပေးချက် မရှိသေးပါ');
+    }
+
+    async function loadAccount() {
+        let user;
+        try {
+            user = (await api('/api/v1/auth/me')).data.user;
+        } catch (_) {
+            $('account-loading').hidden = true;
+            $('auth-section').hidden = false;
+            $('account-section').hidden = true;
+            return;
         }
+        $('account-loading').hidden = true;
+        $('auth-section').hidden = true;
+        $('account-section').hidden = false;
+        $('acct-welcome').innerHTML = bi(`Hello, ${user.first_name || user.full_name}`, 'မင်္ဂလာပါ');
+        $('acct-email-line').textContent = [user.email, user.phone].filter(Boolean).join(' · ');
+        $('prof-first').value = user.first_name || '';
+        $('prof-last').value = user.last_name || '';
+        $('prof-phone').value = user.phone || '';
+        $('prof-lang').value = user.preferred_language || 'my';
+        const results = await Promise.allSettled([loadOrders(), loadWishlist(), loadAddresses(), loadNotifications()]);
+        const failed = results.find((r) => r.status === 'rejected');
+        if (failed) toastError(failed.reason);
+    }
 
-        document.querySelectorAll('.tab-btn').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
-                document.querySelectorAll('.tab-panel').forEach((p) => (p.hidden = true));
-                btn.classList.add('active');
-                const panel = document.getElementById(`tab-${btn.dataset.tab}`);
-                if (panel) panel.hidden = false;
-            });
+    // Tabs
+    document.querySelectorAll('.tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+            document.querySelectorAll('.tab').forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+            document.querySelectorAll('.tab-panel').forEach((p) => { p.hidden = p.id !== `tab-${tab.dataset.tab}`; });
         });
-
-        document.getElementById('login-form')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const err = document.getElementById('login-error');
-            err.hidden = true;
-            const fd = new FormData(e.target);
-            try {
-                await api('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(Object.fromEntries(fd)) });
-                await loadAccount();
-            } catch (ex) {
-                err.textContent = ex.message;
-                err.hidden = false;
-            }
-        });
-
-        document.getElementById('register-form')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const err = document.getElementById('register-error');
-            err.hidden = true;
-            const fd = new FormData(e.target);
-            try {
-                await api('/api/v1/auth/register', { method: 'POST', body: JSON.stringify(Object.fromEntries(fd)) });
-                await loadAccount();
-            } catch (ex) {
-                err.textContent = ex.message;
-                err.hidden = false;
-            }
-        });
-
-        document.getElementById('logout-btn')?.addEventListener('click', async () => {
-            await api('/api/v1/auth/logout', { method: 'POST', body: '{}' });
-            await loadAccount();
-        });
-
-        document.getElementById('address-form')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const fd = new FormData(e.target);
-            await api('/api/v1/addresses', { method: 'POST', body: JSON.stringify(Object.fromEntries(fd)) });
-            e.target.reset();
-            await loadAddresses();
-        });
-
-        document.getElementById('profile-form')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const fd = new FormData(e.target);
-            await api('/api/v1/users/profile', { method: 'PATCH', body: JSON.stringify(Object.fromEntries(fd)) });
-            const st = document.getElementById('profile-status');
-            st.className = 'form-status-banner success';
-            st.textContent = 'Profile saved!';
-            st.hidden = false;
-            await loadAccount();
-        });
-
-        loadAccount();
     });
+
+    // Delegated list actions
+    document.addEventListener('click', async (e) => {
+        const btn = e.target.closest('.js-cancel-order, .js-move-cart, .js-rm-wish, .js-del-addr');
+        if (!btn) return;
+        try {
+            if (btn.classList.contains('js-cancel-order')) {
+                if (!confirm(biText(`Cancel order #${btn.dataset.order}?`, `အော်ဒါ #${btn.dataset.order} ကို ပယ်ဖျက်မလား?`))) return;
+                await api(`/api/v1/orders/${encodeURIComponent(btn.dataset.order)}/cancel`, {
+                    method: 'POST', body: JSON.stringify({ reason: 'Customer cancelled via account' }),
+                });
+                toast('Order cancelled', 'အော်ဒါ ပယ်ဖျက်ပြီးပါပြီ', 'ok');
+                await loadOrders();
+            } else if (btn.classList.contains('js-move-cart')) {
+                const res = await api(`/api/v1/wishlist/items/${btn.dataset.id}/move-to-cart`, { method: 'POST', body: '{}' });
+                if (res.data?.cart) window.StoreCart?.renderCart(res.data.cart);
+                else window.StoreCart && api('/api/v1/cart').then((r) => window.StoreCart.renderCart(r.data.cart));
+                toast('Moved to your bag', 'ခြင်းထဲ ရွှေ့ပြီးပါပြီ', 'ok');
+                await loadWishlist();
+            } else if (btn.classList.contains('js-rm-wish')) {
+                await api(`/api/v1/wishlist/items/${btn.dataset.id}`, { method: 'DELETE' });
+                await loadWishlist();
+            } else if (btn.classList.contains('js-del-addr')) {
+                if (!confirm(biText('Delete this address?', 'ဤလိပ်စာကို ဖျက်မလား?'))) return;
+                await api(`/api/v1/addresses/${btn.dataset.id}`, { method: 'DELETE' });
+                await loadAddresses();
+            }
+        } catch (err) {
+            toastError(err);
+        }
+    });
+
+    function bindForm(formId, errorId, handler) {
+        $(formId)?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const form = e.currentTarget;
+            const err = $(errorId);
+            if (err) err.hidden = true;
+            const submit = form.querySelector('button[type="submit"]');
+            submit.disabled = true;
+            try {
+                await handler(Object.fromEntries(new FormData(form)), form);
+            } catch (ex) {
+                if (err) { err.textContent = ex.message; err.hidden = false; } else toastError(ex);
+            } finally {
+                submit.disabled = false;
+            }
+        });
+    }
+
+    bindForm('login-form', 'login-error', async (data) => {
+        await api('/api/v1/auth/login', { method: 'POST', body: JSON.stringify(data) });
+        window.location.reload(); // refresh header name + merged guest bag
+    });
+    bindForm('register-form', 'register-error', async (data) => {
+        await api('/api/v1/auth/register', { method: 'POST', body: JSON.stringify({ ...data, preferred_language: 'my' }) });
+        window.location.reload();
+    });
+    bindForm('address-form', 'address-error', async (data, form) => {
+        await api('/api/v1/addresses', { method: 'POST', body: JSON.stringify(data) });
+        form.reset();
+        form.closest('details')?.removeAttribute('open');
+        toast('Address saved', 'လိပ်စာ သိမ်းပြီးပါပြီ', 'ok');
+        await loadAddresses();
+    });
+    bindForm('profile-form', 'profile-status', async (data) => {
+        await api('/api/v1/users/profile', { method: 'PATCH', body: JSON.stringify(data) });
+        toast('Profile saved', 'သိမ်းဆည်းပြီးပါပြီ', 'ok');
+        await loadAccount();
+    });
+
+    $('logout-btn')?.addEventListener('click', async () => {
+        try { await api('/api/v1/auth/logout', { method: 'POST', body: '{}' }); } catch (_) { /* already signed out */ }
+        window.location.reload();
+    });
+
+    loadAccount();
 })();

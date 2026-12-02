@@ -1,39 +1,44 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% if policy_type == 'privacy' %}Privacy Policy{% else %}Terms of Service{% endif %} | {{ store_settings.store_name }}</title>
-    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
-</head>
-<body>
-    <header class="navbar">
-        <a href="{% url 'shop:product_list' %}" class="logo-container">
-            <span class="logo-emoji">✨</span>
-            <div class="logo-text">
-                <span class="brand-name">555 Store</span>
-                <span class="brand-tagline">Indian Fashion & Essentials</span>
-            </div>
-        </a>
-        <div class="nav-actions">
-            <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Back to Shop</a>
-            <a href="/locations/" class="nav-link-pill">📍 Locations</a>
-            <a href="{% url 'shop:order_track' %}" class="nav-link-pill">📦 Track Order</a>
-        </div>
-    </header>
-    <main class="subpage-container">
-        <div class="subpage-card">
-            {% if policy_type == 'privacy' %}
-                <h1>Privacy Policy</h1>
-                <p>{{ store_settings.store_name }} respects customer privacy. Information collected during registration, checkout, KBZPay verification, and Ninja Van Myanmar delivery (name, phone, address, and optional payment screenshot) is used strictly to fulfill and verify your orders and provide delivery updates.</p>
-                <p>Payment screenshots and order records are accessible only to authorized store managers. Customers may edit or delete their account at any time from the Account page.</p>
-            {% else %}
-                <h1>Terms of Service &amp; Return Policy</h1>
-                <p>All orders placed on {{ store_settings.store_name }} are priced in {{ store_settings.currency_code }}. KBZPay orders reserve stock for {{ store_settings.reservation_expiry_minutes }} minutes pending payment verification by the shop manager.</p>
-                <p>Returns or size/color exchanges may be requested within {{ store_settings.return_window_days }} days of delivery for eligible unused items with tags intact. Deliveries are fulfilled across Yangon and Myanmar via our local delivery service.</p>
-            {% endif %}
-        </div>
-    </main>
-</body>
-</html>
+{% extends "shop/base.html" %}
+{% load storefront %}
+
+{% block title %}{% if policy_type == 'privacy' %}Privacy · ကိုယ်ရေးအချက်အလက်{% else %}Delivery & returns · ပို့ဆောင်ခြင်းနှင့် ပြန်လဲခြင်း{% endif %}{% endblock %}
+
+{% block content %}
+<article class="card prose" style="margin-top:18px">
+    {% if policy_type == 'privacy' %}
+        <header>
+            <h1 class="page-title">Privacy policy</h1>
+            <p class="page-title-my" lang="my">ကိုယ်ရေးအချက်အလက် ထိန်းသိမ်းမှု မူဝါဒ</p>
+        </header>
+
+        <h2>{% bi "What we collect" "ကျွန်ုပ်တို့ စုဆောင်းသော အချက်အလက်" %}</h2>
+        <p>Your name, phone number, delivery address and, if you send one, your KBZPay payment screenshot. We use them only to deliver your order, check your payment and send you delivery updates.</p>
+        <p lang="my">သင်၏ အမည်၊ ဖုန်းနံပါတ်၊ ပို့ဆောင်ရမည့် လိပ်စာနှင့် KBZPay ငွေလွှဲ Screenshot (ပို့ပါက) ကို အော်ဒါပို့ဆောင်ရန်၊ ငွေပေးချေမှု စစ်ဆေးရန်နှင့် ပို့ဆောင်မှု အခြေအနေ အသိပေးရန်အတွက်သာ အသုံးပြုပါသည်။</p>
+
+        <h2>{% bi "Who can see it" "မည်သူ ကြည့်ရှုနိုင်သနည်း" %}</h2>
+        <p>Only our shop managers. We never sell or share your details.</p>
+        <p lang="my">ဆိုင်တာဝန်ခံများသာ ကြည့်ရှုနိုင်ပါသည်။ သင့်အချက်အလက်များကို မည်သူ့ထံမျှ ရောင်းချခြင်း၊ မျှဝေခြင်း မပြုပါ။</p>
+
+        <h2>{% bi "Your choices" "သင်၏ ရွေးချယ်ခွင့်" %}</h2>
+        <p>You can update or delete your account at any time from the Account page, or ask us on Viber.</p>
+        <p lang="my">အကောင့် စာမျက်နှာမှ အချိန်မရွေး ပြင်ဆင်/ဖျက်နိုင်ပြီး Viber မှလည်း တောင်းဆိုနိုင်ပါသည်။</p>
+    {% else %}
+        <header>
+            <h1 class="page-title">Delivery, payment &amp; returns</h1>
+            <p class="page-title-my" lang="my">ပို့ဆောင်ခြင်း၊ ငွေပေးချေခြင်းနှင့် ပြန်လဲခြင်း</p>
+        </header>
+
+        <h2>{% bi "Prices & payment" "ဈေးနှုန်းနှင့် ငွေပေးချေမှု" %}</h2>
+        <p>All prices are in Myanmar Kyat ({{ store_settings.currency_code }}). Pay with KBZPay or cash on delivery where available. KBZPay orders hold your items for {{ store_settings.reservation_expiry_minutes }} minutes while we check your payment.</p>
+        <p lang="my">ဈေးနှုန်းများအားလုံး မြန်မာကျပ်ဖြင့် ဖြစ်ပါသည်။ KBZPay သို့မဟုတ် အိမ်ရောက်ငွေချေ ဖြင့် ပေးချေနိုင်ပါသည်။ KBZPay အော်ဒါများအတွက် ငွေလွှဲ စစ်ဆေးနေစဉ် ပစ္စည်းများကို {{ store_settings.reservation_expiry_minutes }} မိနစ် ချန်ထားပေးပါသည်။</p>
+
+        <h2>{% bi "Delivery" "ပို့ဆောင်ခြင်း" %}</h2>
+        <p>We deliver across Yangon, Mandalay and other cities. Orders over {{ store_settings.free_shipping_threshold|mmk }} Ks get free delivery. The delivery fee for your township is shown at checkout.</p>
+        <p lang="my">ရန်ကုန်၊ မန္တလေးနှင့် အခြားမြို့များသို့ ပို့ဆောင်ပေးပါသည်။ {{ store_settings.free_shipping_threshold|mmk }} ကျပ်နှင့်အထက် ဝယ်ယူပါက ပို့ခ အခမဲ့ ဖြစ်ပါသည်။ မြို့နယ်အလိုက် ပို့ခကို အော်ဒါတင်စဉ် ပြသပါမည်။</p>
+
+        <h2>{% bi "Returns & exchanges" "ပြန်အပ်ခြင်းနှင့် လဲလှယ်ခြင်း" %}</h2>
+        <p>You can return or exchange size/colour within {{ store_settings.return_window_days }} days of delivery, for unused items with tags still on.</p>
+        <p lang="my">ပစ္စည်းရရှိပြီး {{ store_settings.return_window_days }} ရက်အတွင်း မသုံးရသေးသော၊ တံဆိပ်မဖြုတ်ရသေးသော ပစ္စည်းများကို ပြန်အပ်ခြင်း သို့မဟုတ် ဆိုဒ်/အရောင် လဲလှယ်ခြင်း ပြုလုပ်နိုင်ပါသည်။</p>
+    {% endif %}
+</article>
+{% endblock %}

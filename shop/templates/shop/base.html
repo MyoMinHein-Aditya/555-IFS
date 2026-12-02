@@ -1,0 +1,143 @@
+{% load static storefront %}<!DOCTYPE html>
+<html lang="my-MM">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#5C1A24">
+    <meta name="format-detection" content="telephone=no">
+    <title>{% block title %}{{ store_settings.store_name }}{% endblock %} · {{ store_settings.store_name }}</title>
+    <meta name="description" content="{% block meta_description %}Indian sarees, kurtis, mehendi, jewellery and puja essentials in Yangon & Mandalay. Pay with KBZPay or cash on delivery. · ရန်ကုန်နှင့် မန္တလေးရှိ အိန္ဒိယ ဆာရီ၊ ကူတီ၊ မဟန္ဒီနှင့် ပူဇော်ပွဲ ပစ္စည်းများ။{% endblock %}">
+    <meta property="og:title" content="{{ store_settings.store_name }}">
+    <meta property="og:locale" content="my_MM">
+    <meta property="og:locale:alternate" content="en_US">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Noto+Sans+Myanmar:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap">
+    <link rel="stylesheet" href="{% static 'shop/css/storefront.css' %}?v={{ asset_version }}">
+    {% block head %}{% endblock %}
+</head>
+<body class="page-{{ page_id|default:'generic' }}"
+      data-viber-number="{{ store_settings.store_viber_number }}"
+      data-store-phone="{{ store_settings.store_phone }}">
+    <a class="skip-link" href="#main">{% bi "Skip to content" "အကြောင်းအရာသို့ ကျော်ရန်" %}</a>
+
+    <header class="site-header">
+        <div class="header-row">
+            <a href="{% url 'shop:product_list' %}" class="brand" aria-label="{{ store_settings.store_name }} home">
+                <span class="brand-mark" aria-hidden="true">555</span>
+                <span class="brand-text">
+                    <span class="brand-name">Indian Fashion Store</span>
+                    <span class="brand-sub" lang="my">အိန္ဒိယ ဖက်ရှင်ဆိုင်</span>
+                </span>
+            </a>
+
+            <form method="GET" action="{% url 'shop:product_list' %}" class="search" role="search" id="search-form">
+                <label for="search-input" class="visually-hidden">Search · ရှာဖွေရန်</label>
+                <input type="search" name="q" id="search-input" class="search-input"
+                       value="{{ search_query|default:'' }}" autocomplete="off" enterkeyhint="search"
+                       placeholder="Search · ဆာရီ၊ ကူတီ၊ မဟန္ဒီ ရှာရန်…">
+                <button type="submit" class="search-btn" aria-label="Search · ရှာမည်">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                </button>
+                <div id="search-autocomplete" class="autocomplete" hidden></div>
+            </form>
+
+            <nav class="header-nav" aria-label="Main">
+                <a href="{% url 'shop:order_track' %}" class="header-link {% if page_id == 'track' %}is-active{% endif %}">{% bi "Track order" "အော်ဒါ စစ်ရန်" %}</a>
+                <a href="{% url 'shop:locations' %}" class="header-link {% if page_id == 'locations' %}is-active{% endif %}">{% bi "Our shops" "ဆိုင်ခွဲများ" %}</a>
+                <a href="{% url 'shop:account' %}" class="header-link {% if page_id == 'account' %}is-active{% endif %}">
+                    {% if user.is_authenticated %}{% bi user.first_name|default:"My account" "ကျွန်ုပ်၏ အကောင့်" %}{% else %}{% bi "Sign in" "အကောင့်ဝင်ရန်" %}{% endif %}
+                </a>
+                {% if is_admin %}
+                    <a href="{% url 'shop:admin_panel' %}" class="header-link header-link--admin">{% bi "Admin Panel" "စီမံရန်" %}</a>
+                {% endif %}
+            </nav>
+
+            <button type="button" class="bag-btn js-open-cart" aria-label="Shopping bag · ခြင်းတောင်း">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+                <span class="bag-count cart-badge" hidden>0</span>
+            </button>
+        </div>
+        {% block header_extra %}{% endblock %}
+    </header>
+
+    <main id="main" class="site-main">
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="site-footer">
+        <div class="footer-grid">
+            <section>
+                <p class="footer-brand">555 Indian Fashion Store</p>
+                <p class="footer-about">
+                    <span>Sarees, kurtis, mehendi, jewellery and puja essentials, chosen in India for Myanmar.</span>
+                    <span lang="my">အိန္ဒိယမှ ရွေးချယ်ထားသော ဆာရီ၊ ကူတီ၊ မဟန္ဒီ၊ လက်ဝတ်ရတနာနှင့် ပူဇော်ပွဲ ပစ္စည်းများ။</span>
+                </p>
+                <div class="footer-contact">
+                    {% if store_settings.store_viber_number %}
+                        <a class="chip chip--viber" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}">Viber · {{ store_settings.store_viber_number }}</a>
+                    {% endif %}
+                    {% if store_settings.store_phone %}
+                        <a class="chip" href="tel:{{ store_settings.store_phone|cut:' ' }}">{% bi "Call" "ဖုန်းခေါ်ရန်" %}</a>
+                    {% endif %}
+                </div>
+            </section>
+            <section>
+                <h2 class="footer-heading">{% bi "Shop" "ဈေးဝယ်ရန်" %}</h2>
+                <ul class="footer-links">
+                    <li><a href="{% url 'shop:product_list' %}">{% bi "All products" "ပစ္စည်းအားလုံး" %}</a></li>
+                    {% for c in nav_categories %}
+                        <li><a href="{% url 'shop:product_list_by_category' c.slug %}">{% bi c.name c.name_my|default:c.name %}</a></li>
+                    {% endfor %}
+                </ul>
+            </section>
+            <section>
+                <h2 class="footer-heading">{% bi "Help" "အကူအညီ" %}</h2>
+                <ul class="footer-links">
+                    <li><a href="{% url 'shop:order_track' %}">{% bi "Track your order" "အော်ဒါ စစ်ဆေးရန်" %}</a></li>
+                    <li><a href="{% url 'shop:locations' %}">{% bi "Shop locations" "ဆိုင်ခွဲ လိပ်စာများ" %}</a></li>
+                    <li><a href="{% url 'shop:terms_of_service' %}">{% bi "Delivery & returns" "ပို့ဆောင်ခြင်းနှင့် ပြန်လဲခြင်း" %}</a></li>
+                    <li><a href="{% url 'shop:privacy_policy' %}">{% bi "Privacy" "ကိုယ်ရေးအချက်အလက်" %}</a></li>
+                </ul>
+                {% if store_settings.support_hours %}
+                    <p class="footer-hours">{% bi "Open daily" "နေ့စဉ် ဖွင့်သည်" %} <strong>{{ store_settings.support_hours }}</strong></p>
+                {% endif %}
+            </section>
+        </div>
+        <p class="footer-legal">&copy; {% now "Y" %} {{ store_settings.store_name }} · Yangon · Mandalay</p>
+    </footer>
+
+    <nav class="bottom-nav" aria-label="Quick navigation">
+        <a href="{% url 'shop:product_list' %}" class="bottom-nav-item {% if page_id == 'home' %}is-active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20H4Z"/><path d="M10 20v-5h4v5"/></svg>
+            {% bi "Shop" "ဆိုင်" %}
+        </a>
+        <a href="{% url 'shop:order_track' %}" class="bottom-nav-item {% if page_id == 'track' %}is-active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3Z"/><path d="M14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>
+            {% bi "Orders" "အော်ဒါ" %}
+        </a>
+        <button type="button" class="bottom-nav-item bottom-nav-bag js-open-cart">
+            <span class="bottom-nav-bag-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+                <span class="bag-count cart-badge" hidden>0</span>
+            </span>
+            {% bi "Bag" "ခြင်း" %}
+        </button>
+        <a href="{% url 'shop:locations' %}" class="bottom-nav-item {% if page_id == 'locations' %}is-active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+            {% bi "Shops" "ဆိုင်ခွဲ" %}
+        </a>
+        <a href="{% url 'shop:account' %}" class="bottom-nav-item {% if page_id == 'account' %}is-active{% endif %}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            {% bi "Account" "အကောင့်" %}
+        </a>
+    </nav>
+
+    {% include "shop/partials/cart_drawer.html" %}
+    <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+    <script src="{% static 'shop/js/common.js' %}?v={{ asset_version }}"></script>
+    <script src="{% static 'shop/js/cart.js' %}?v={{ asset_version }}"></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

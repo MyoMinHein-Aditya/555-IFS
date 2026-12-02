@@ -672,3 +672,43 @@ class AdminPanelAccessAndWorkflowTests(BaseStoreTestCase):
         from notifications.services import format_viber_new_order_message
         self.assertIn(f'/admin-panel/?order={order_num}', format_viber_new_order_message(final_order, get_store_settings()))
 
+
+
+class MyanmarCustomerExperienceTests(BaseStoreTestCase):
+    """Guest checkout & tracking must accept the phone formats Myanmar customers actually type."""
+
+    def _guest_checkout(self, client, phone):
+        client.post('/api/v1/cart/items', data=json.dumps({'variant_id': self.variant.id, 'quantity': 1}), content_type='application/json')
+        return client.post('/api/v1/checkout/place-order', data=json.dumps({
+            'customer_name': 'Daw Khin', 'customer_phone': phone, 'payment_method': 'COD',
+            'shipping_address': {'recipient_name': 'Daw Khin', 'phone': phone, 'township': 'Sanchaung', 'city': 'Yangon', 'address_line1': '7 Baho Rd'},
+        }), content_type='application/json')
+
+    def test_burmese_digit_phone_is_normalised_and_tracking_accepts_any_format(self):
+        guest = Client()
+        r = self._guest_checkout(guest, '၀၉ ၇၇၇ ၁၂၃ ၄၅၆')
+        self.assertEqual(r.status_code, 201, r.content)
+        order = r.json()['data']['order']
+        self.assertEqual(order['customer_phone'], '09777123456')
+
+        other = Client()
+        ok = other.get(f"/api/v1/orders/{order['order_number']}?phone=%2B959777123456")
+        self.assertEqual(ok.status_code, 200)
+        # A different number sharing the last 6 digits must no longer unlock the order
+        denied = other.get(f"/api/v1/orders/{order['order_number']}?phone=09888123456")
+        self.assertEqual(denied.status_code, 403)
+
+    def test_invalid_phone_rejected_with_bilingual_message(self):
+        r = self._guest_checkout(Client(), '12345')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('ဖုန်းနံပါတ်', r.json()['error']['message'])
+
+    def test_storefront_shows_bilingual_labels_and_burmese_category_names(self):
+        self.cat.name_my = 'ဆာရီ'
+        self.cat.save()
+        html = self.client.get('/').content.decode('utf-8')
+        self.assertIn('lang="my"', html)
+        self.assertIn('ဆာရီ', html)
+        self.assertIn('Royal Silk Saree', html)
+        zones = self.client.get('/api/v1/shipping/zones').json()['data']['zones']
+        self.assertEqual(zones[0]['township_my'], 'စမ်းချောင်း')

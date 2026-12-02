@@ -1048,6 +1048,7 @@
             const imgInput = document.getElementById('new-prod-image');
             const payload = {
                 name: document.getElementById('new-prod-name').value.trim(),
+                name_my: document.getElementById('new-prod-name-my').value.trim(),
                 category_id: Number(document.getElementById('new-prod-cat').value),
                 price: Number(document.getElementById('new-prod-price').value),
                 mrp: document.getElementById('new-prod-mrp').value ? Number(document.getElementById('new-prod-mrp').value) : null,
@@ -1056,6 +1057,7 @@
                 initial_stock: Number(document.getElementById('new-prod-stock').value || 0),
                 status: document.getElementById('new-prod-status').value,
                 description: document.getElementById('new-prod-desc').value.trim(),
+                description_my: document.getElementById('new-prod-desc-my').value.trim(),
             };
             try {
                 const res = await api('/api/v1/admin/products', { method: 'POST', body: JSON.stringify(payload) });

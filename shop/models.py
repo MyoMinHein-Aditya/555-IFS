@@ -14,6 +14,7 @@ class Category(models.Model):
     """Product category and optional subcategory (via self-referential parent)."""
 
     name = models.CharField(max_length=100)
+    name_my = models.CharField('Name (Burmese)', max_length=150, blank=True, default='')
     slug = models.SlugField(unique=True, max_length=120)
     parent = models.ForeignKey(
         'self', on_delete=models.SET_NULL, null=True, blank=True, related_name='subcategories'
@@ -60,10 +61,12 @@ class Product(models.Model):
         Category, on_delete=models.SET_NULL, null=True, blank=True, related_name='subcategory_products'
     )
     name = models.CharField(max_length=200, db_index=True)
+    name_my = models.CharField('Name (Burmese)', max_length=255, blank=True, default='')
     slug = models.SlugField(max_length=220, unique=True, null=True, blank=True)
     sku = models.CharField(max_length=64, unique=True, null=True, blank=True)
     short_description = models.CharField(max_length=320, blank=True, default='')
     description = models.TextField(blank=True, default='')
+    description_my = models.TextField('Description (Burmese)', blank=True, default='')
     brand = models.CharField(max_length=100, blank=True, default='555 Boutique', db_index=True)
 
     # Pricing (in MMK)

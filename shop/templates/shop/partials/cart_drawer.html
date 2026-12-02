@@ -1,0 +1,186 @@
+{% load storefront %}
+<div id="cart-backdrop" class="drawer-backdrop" hidden></div>
+<aside id="cart-drawer" class="drawer" aria-labelledby="cart-title" aria-hidden="true" inert>
+    <div class="drawer-head">
+        <h2 id="cart-title" class="drawer-title">{% bi "Your bag" "ခြင်းတောင်း" %}</h2>
+        <button type="button" class="icon-btn js-close-cart" aria-label="Close · ပိတ်မည်">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+    </div>
+
+    <div id="cart-warnings" class="notice notice--warn" hidden></div>
+    <div id="cart-items-list" class="cart-items"></div>
+
+    <div class="drawer-foot" id="cart-footer">
+        <div id="free-delivery-meter" class="meter" hidden>
+            <p id="free-delivery-text" class="meter-text"></p>
+            <div class="meter-track"><div class="meter-fill" id="free-delivery-fill"></div></div>
+        </div>
+
+        <details class="coupon">
+            <summary>{% bi "Have a coupon code?" "ကူပွန်ကုဒ် ရှိပါသလား?" %}</summary>
+            <form id="cart-coupon-form" class="coupon-form">
+                <label for="cart-coupon-input" class="visually-hidden">Coupon code</label>
+                <input type="text" id="cart-coupon-input" name="code" class="input" autocapitalize="characters" placeholder="CODE">
+                <button type="submit" class="btn btn--outline btn--sm">{% bi "Apply" "သုံးမည်" %}</button>
+            </form>
+        </details>
+        <div id="cart-coupon-status" class="coupon-status" aria-live="polite"></div>
+
+        <dl class="totals">
+            <div class="totals-row"><dt>{% bi "Items" "ပစ္စည်းတန်ဖိုး" %}</dt><dd id="cart-subtotal">0 Ks</dd></div>
+            <div class="totals-row totals-row--discount" id="cart-discount-row" hidden><dt>{% bi "Discount" "လျှော့စျေး" %}</dt><dd id="cart-discount">-0 Ks</dd></div>
+            <div class="totals-row"><dt>{% bi "Delivery" "ပို့ခ" %}</dt><dd id="cart-delivery-fee">—</dd></div>
+            <div class="totals-row totals-row--grand"><dt>{% bi "Total" "စုစုပေါင်း" %}</dt><dd id="cart-grandtotal">0 Ks</dd></div>
+        </dl>
+        <button type="button" id="cart-checkout-btn" class="btn btn--primary btn--block btn--lg" disabled>
+            {% bi "Checkout" "အော်ဒါတင်မည်" %}
+        </button>
+    </div>
+</aside>
+
+<dialog id="checkout-modal" class="sheet" aria-labelledby="checkout-title">
+    <div class="sheet-head">
+        <h2 id="checkout-title" class="sheet-title">{% bi "Checkout" "အော်ဒါတင်ရန်" %}</h2>
+        <button type="button" class="icon-btn js-close-dialog" aria-label="Close · ပိတ်မည်">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+    </div>
+
+    <div id="checkout-step-form" class="sheet-body">
+        <form id="checkout-form" class="form" novalidate>
+            <div id="checkout-saved-addresses" class="field" hidden>
+                <label for="checkout-address-select" class="label">{% bi "Saved address" "သိမ်းထားသော လိပ်စာ" %}</label>
+                <select id="checkout-address-select" class="input"></select>
+            </div>
+
+            <fieldset class="form-section">
+                <legend class="form-legend">{% bi "1. Who should we deliver to?" "၁။ မည်သူ့ထံ ပို့ရမလဲ?" %}</legend>
+                <div class="field">
+                    <label for="co-name" class="label">{% bi "Full name" "အမည်" %} <span class="req">*</span></label>
+                    <input id="co-name" name="customer_name" type="text" class="input" autocomplete="name" required>
+                </div>
+                <div class="field">
+                    <label for="co-phone" class="label">{% bi "Phone number" "ဖုန်းနံပါတ်" %} <span class="req">*</span></label>
+                    <input id="co-phone" name="customer_phone" type="tel" inputmode="tel" class="input" autocomplete="tel" placeholder="09 xxx xxx xxx" required>
+                    <p class="hint">{% bi "We'll call or Viber this number about delivery." "ပို့ဆောင်ရန် ဤနံပါတ်သို့ ဖုန်း/Viber ဆက်သွယ်ပါမည်။" %}</p>
+                </div>
+                <div class="field">
+                    <label for="co-email" class="label">{% bi "Email (optional)" "အီးမေးလ် (မဖြည့်လည်းရ)" %}</label>
+                    <input id="co-email" name="customer_email" type="email" class="input" autocomplete="email">
+                </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+                <legend class="form-legend">{% bi "2. Delivery address" "၂။ ပို့ဆောင်ရမည့် လိပ်စာ" %}</legend>
+                <div class="field">
+                    <label for="co-zone" class="label">{% bi "Township" "မြို့နယ်" %} <span class="req">*</span></label>
+                    <select id="co-zone" class="input" required>
+                        <option value="">Choose · ရွေးပါ</option>
+                    </select>
+                </div>
+                <div id="co-other-place" class="form-row" hidden>
+                    <div class="field">
+                        <label for="co-township" class="label">{% bi "Township" "မြို့နယ်" %}</label>
+                        <input id="co-township" name="township" type="text" class="input">
+                    </div>
+                    <div class="field">
+                        <label for="co-city" class="label">{% bi "City" "မြို့" %}</label>
+                        <input id="co-city" name="city" type="text" class="input" value="Yangon">
+                    </div>
+                </div>
+                <div class="field">
+                    <label for="co-address" class="label">{% bi "House no., street, ward" "အိမ်အမှတ်၊ လမ်း၊ ရပ်ကွက်" %} <span class="req">*</span></label>
+                    <textarea id="co-address" name="address_line1" rows="2" class="input" autocomplete="street-address" required placeholder="No. 12, Baho Road, Ward 3"></textarea>
+                </div>
+                <div class="field">
+                    <label for="co-notes" class="label">{% bi "Note for delivery (optional)" "ပို့ဆောင်သူအတွက် မှတ်ချက်" %}</label>
+                    <input id="co-notes" name="customer_notes" type="text" class="input" placeholder="Near the pagoda, after 5 PM · ဘုရားအနီး၊ ညနေ ၅ နာရီနောက်">
+                </div>
+            </fieldset>
+
+            <fieldset class="form-section">
+                <legend class="form-legend">{% bi "3. How will you pay?" "၃။ ငွေပေးချေမည့် နည်းလမ်း" %}</legend>
+                <label class="choice">
+                    <input type="radio" name="payment_method" value="KBZPAY" checked>
+                    <span class="choice-body">
+                        <span class="choice-title">KBZPay</span>
+                        <span class="choice-desc">{% bi "Scan our QR, then send your receipt. We confirm it by hand." "QR ကို Scan ဖတ်၍ ငွေလွှဲပြီး ပြေစာ ပို့ပေးပါ။ ဆိုင်မှ စစ်ဆေး အတည်ပြုပေးပါမည်။" %}</span>
+                    </span>
+                </label>
+                <label class="choice" id="cod-choice">
+                    <input type="radio" name="payment_method" value="COD">
+                    <span class="choice-body">
+                        <span class="choice-title">{% bi "Cash on delivery" "အိမ်ရောက်ငွေချေ" %}</span>
+                        <span class="choice-desc">{% bi "Pay the rider when your parcel arrives." "ပစ္စည်းရောက်မှ ပို့ဆောင်သူထံ ငွေချေပါ။" %}</span>
+                    </span>
+                </label>
+            </fieldset>
+
+            <div id="checkout-summary-box" class="summary"></div>
+            <div id="checkout-error-msg" class="notice notice--error" role="alert" hidden></div>
+
+            <button type="submit" id="place-order-submit-btn" class="btn btn--primary btn--block btn--lg">
+                {% bi "Place order" "အော်ဒါ အတည်ပြုမည်" %}
+            </button>
+        </form>
+    </div>
+
+    <div id="checkout-step-payment" class="sheet-body" hidden>
+        <div class="success-hero">
+            <div class="success-icon" aria-hidden="true">✓</div>
+            <h3 class="success-title">{% bi "Thank you! Your order is in." "ကျေးဇူးတင်ပါသည်။ အော်ဒါ ရရှိပါပြီ။" %}</h3>
+            <div id="order-placed-banner" class="success-meta"></div>
+        </div>
+
+        <section id="kbzpay-instructions-box" class="pay-box" hidden>
+            <h3 class="pay-title">{% bi "Pay with KBZPay" "KBZPay ဖြင့် ငွေပေးချေရန်" %}</h3>
+            <ol class="steps">
+                <li>{% bi "Open KBZPay and scan this QR, or transfer to the number below." "KBZPay ဖွင့်၍ QR ကို Scan ဖတ်ပါ သို့မဟုတ် အောက်ပါနံပါတ်သို့ လွှဲပါ။" %}</li>
+                <li>{% bi "Enter the exact amount shown." "ပြထားသော ငွေပမာဏ အတိအကျ ထည့်ပါ။" %}</li>
+                <li>{% bi "Send us the transaction ID and a screenshot." "ငွေလွှဲ ID နှင့် Screenshot ကို ပို့ပေးပါ။" %}</li>
+            </ol>
+            <div class="pay-grid">
+                <div id="kbzpay-qr-container" class="pay-qr"></div>
+                <dl class="pay-details">
+                    <div><dt>{% bi "Account name" "အကောင့်အမည်" %}</dt><dd id="kbzpay-acct-name"></dd></div>
+                    <div><dt>{% bi "KBZPay number" "KBZPay နံပါတ်" %}</dt><dd><span id="kbzpay-acct-num"></span> <button type="button" class="link-btn js-copy" data-copy-target="kbzpay-acct-num">Copy · ကူးမည်</button></dd></div>
+                    <div><dt>{% bi "Amount to pay" "ပေးချေရမည့် ငွေ" %}</dt><dd class="pay-amount" id="kbzpay-amount-due"></dd></div>
+                </dl>
+            </div>
+            <p id="kbzpay-instructions-text" class="hint"></p>
+
+            <form id="kbzpay-proof-form" class="form">
+                <div class="field">
+                    <label for="kp-ref" class="label">{% bi "Transaction ID" "ငွေလွှဲ ID (Transaction No.)" %} <span class="req">*</span></label>
+                    <input id="kp-ref" name="customer_reference" type="text" class="input" inputmode="numeric" required placeholder="0123456789…">
+                </div>
+                <div class="field">
+                    <label for="kp-amount" class="label">{% bi "Amount you sent (Ks)" "လွှဲခဲ့သော ငွေ (ကျပ်)" %}</label>
+                    <input id="kp-amount" name="submitted_amount" type="text" inputmode="numeric" class="input">
+                </div>
+                <div class="field">
+                    <label for="kp-proof" class="label">{% bi "Receipt screenshot" "ပြေစာ Screenshot" %}</label>
+                    <input id="kp-proof" name="proof_image" type="file" accept="image/jpeg,image/png,image/webp" class="input input--file">
+                    <p class="hint">JPG / PNG / WEBP · ≤ 5 MB</p>
+                </div>
+                <div id="kp-status-msg" class="notice" aria-live="polite" hidden></div>
+                <button type="submit" id="kp-submit-btn" class="btn btn--primary btn--block">{% bi "Send payment proof" "ငွေလွှဲ အထောက်အထား ပို့မည်" %}</button>
+            </form>
+        </section>
+
+        <section class="viber-box">
+            <p class="viber-lead">{% bi "Send your order to us on Viber so we can confirm it quickly." "အမြန်အတည်ပြုနိုင်ရန် အော်ဒါကို Viber မှ ပို့ပေးပါ။" %}</p>
+            <div class="btn-row">
+                <a id="viber-chat-order-link" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}" class="btn btn--viber">{% bi "Open Viber" "Viber ဖွင့်မည်" %}</a>
+                <button type="button" id="copy-viber-order-btn" class="btn btn--outline">{% bi "Copy order details" "အော်ဒါ အချက်အလက် ကူးမည်" %}</button>
+            </div>
+            <details id="viber-order-preview-box" class="viber-preview" hidden>
+                <summary>{% bi "See message" "ပို့မည့် စာကို ကြည့်ရန်" %}</summary>
+                <pre id="viber-order-text-content"></pre>
+            </details>
+        </section>
+
+        <a id="track-created-order-link" href="{% url 'shop:order_track' %}" class="btn btn--outline btn--block">{% bi "Track this order" "ဤအော်ဒါကို စစ်ဆေးရန်" %}</a>
+    </div>
+</dialog>

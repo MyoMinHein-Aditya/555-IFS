@@ -26,7 +26,7 @@ class ProductVariantInline(admin.TabularInline):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ['name', 'slug', 'parent', 'is_active', 'sort_order', 'delete_link']
+    list_display = ['name', 'name_my', 'slug', 'parent', 'is_active', 'sort_order', 'delete_link']
     list_filter = ['is_active']
     prepopulated_fields = {'slug': ('name',)}
 
@@ -39,9 +39,9 @@ class CategoryAdmin(admin.ModelAdmin):
 
 @admin.register(Product)
 class ProductAdmin(admin.ModelAdmin):
-    list_display = ['name', 'sku', 'category', 'price', 'stock', 'status', 'created_at', 'delete_link']
+    list_display = ['name', 'name_my', 'sku', 'category', 'price', 'stock', 'status', 'created_at', 'delete_link']
     list_filter = ['status', 'category', 'is_featured', 'is_best_seller', 'created_at']
-    search_fields = ['name', 'sku', 'brand']
+    search_fields = ['name', 'name_my', 'sku', 'brand']
     list_editable = ['price', 'status']
     inlines = [ProductImageInline, ProductVariantInline]
 

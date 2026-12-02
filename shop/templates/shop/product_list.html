@@ -1,454 +1,160 @@
-{% load static %}
-{% load humanize %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ store_settings.store_name }} | Yangon, Myanmar</title>
+{% extends "shop/base.html" %}
+{% load storefront %}
 
-    <!-- SEO Meta Tags -->
-    <meta name="description" content="Discover premium traditional Indian attire, organic Henna/Mhendi, and authentic Puja essentials at {{ store_settings.store_name }}. Yangon's finest boutique.">
-    <meta name="keywords" content="Indian Fashion Yangon, Mhendi Myanmar, Henna Yangon, Indian clothes Yangon, Saree Myanmar, Puja Yangon">
+{% block title %}{% if category %}{{ category.name }}{% if category.name_my %} · {{ category.name_my }}{% endif %}{% else %}Indian fashion in Yangon & Mandalay · အိန္ဒိယ ဖက်ရှင်{% endif %}{% endblock %}
 
-    <!-- Central Stylesheet -->
-    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
-</head>
-<body data-store-phone="{{ store_settings.store_phone }}" data-viber-number="{{ store_settings.store_viber_number }}">
+{% block header_extra %}
+<nav class="category-bar" aria-label="Categories · အမျိုးအစားများ">
+    <a href="{% url 'shop:product_list' %}" class="cat-chip {% if not category %}is-active{% endif %}">{% bi "All" "အားလုံး" %}</a>
+    {% for c in nav_categories %}
+        <a href="{% url 'shop:product_list_by_category' c.slug %}" class="cat-chip {% if category.slug == c.slug %}is-active{% endif %}">{% bi c.name c.name_my|default:c.name %}</a>
+    {% endfor %}
+</nav>
+{% endblock %}
 
-    <!-- Premium Navbar -->
-    <header class="navbar">
-        <!-- Logo -->
-        <a href="{% url 'shop:product_list' %}" class="logo-container" id="nav-logo">
-            <span class="logo-emoji">✨</span>
-            <div class="logo-text">
-                <span class="brand-name">555 Store</span>
-                <span class="brand-tagline" data-translate="brand_tagline">Indian Fashion & Essentials</span>
-            </div>
-        </a>
+{% block content %}
+{% if not category and not search_query and not size_filter %}
+<section class="hero">
+    <div class="hero-inner">
+        <p class="hero-eyebrow">{% bi "New season · Festival edit" "ပွဲတော်ရာသီ အသစ်" %}</p>
+        <h1 class="hero-title">
+            <span>Indian elegance, delivered in Myanmar</span>
+            <span class="hero-title-my" lang="my">အိန္ဒိယ အလှ၊ မြန်မာပြည်အထိ ပို့ပေးမည်</span>
+        </h1>
+        <a href="#products" class="btn btn--gold">{% bi "Shop now" "ယခုပဲ ဝယ်မည်" %}</a>
+    </div>
+</section>
+{% endif %}
 
-        <!-- Active Search Input UI -->
-        <div class="search-container">
-            <search>
-                <form method="GET" action="{% url 'shop:product_list' %}" class="search-form" id="search-form">
-                    <input type="search" name="q" id="search-input" placeholder="Search sarees, mhendi, accessories..." data-translate-placeholder="search_placeholder" class="search-input" value="{{ search_query }}" aria-label="Search items" autocomplete="off">
-                    {% if current_sort != 'newest' %}
-                        <input type="hidden" name="sort" value="{{ current_sort }}">
-                    {% endif %}
-                    <button type="submit" class="search-submit-btn" aria-label="Submit search">🔍</button>
-                </form>
-                <div id="search-autocomplete" class="search-autocomplete" hidden></div>
-            </search>
-        </div>
+<ul class="trust-strip" aria-label="Why shop with us">
+    <li><strong>KBZPay</strong>{% bi "Scan & pay" "Scan ဖတ်၍ ပေးချေ" %}</li>
+    <li><strong>COD</strong>{% bi "Cash on delivery" "အိမ်ရောက်ငွေချေ" %}</li>
+    <li><strong>{{ store_settings.free_shipping_threshold|mmk }} Ks+</strong>{% bi "Free delivery" "ပို့ခ အခမဲ့" %}</li>
+</ul>
 
-        <!-- Actions (Locations, Account, Track, Cart & Language) -->
-        <div class="nav-actions">
-            <a href="/locations/" class="nav-link-pill" data-translate="nav_locations">📍 Locations</a>
-            <a href="{% url 'shop:order_track' %}" class="nav-link-pill" data-translate="nav_track">📦 Track Order</a>
-            <a href="{% url 'shop:account' %}" class="nav-link-pill" id="nav-account-link">
-                {% if user.is_authenticated %}👤 {{ user.first_name|default:user.username }}{% else %}👤 <span data-translate="nav_account">Account</span>{% endif %}
-            </a>
-            {% if is_admin %}
-                <a href="{% url 'shop:admin_panel' %}" class="nav-link-pill nav-link-manager">⚙️ Admin Panel</a>
-            {% endif %}
-
-            <!-- Language Switcher -->
-            <div class="lang-switch">
-                <button type="button" class="lang-btn active" id="lang-btn-en" data-lang="en">EN</button>
-                <span style="color: var(--border-color); font-weight: 300;">|</span>
-                <button type="button" class="lang-btn" id="lang-btn-my" data-lang="my">မြန်မာ</button>
-            </div>
-
-            <button type="button" id="cart-open-btn" class="cart-icon-btn" aria-label="Open shopping bag">
-                <span style="font-size: 2rem; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.1));">🛍️</span>
-                <span class="cart-badge" style="display: none;">0</span>
-            </button>
-        </div>
-    </header>
-
-    <!-- Visual Hero Banner -->
-    <section class="hero-section">
-        <div class="hero-pattern"></div>
-        <div class="hero-content">
-            <p class="hero-subtitle" data-translate="hero_subtitle">Boutique Collection</p>
-            <h1 class="hero-title" data-translate="hero_title">Experience the Rich Elegance of Indian Traditions</h1>
-            <p class="hero-description" data-translate="hero_description">
-                Browse our handpicked assortment of premium organic Mhendi, luxury fabrics, traditional sarees, and authentic puja items. Exclusively curated for Myanmar, with KBZPay and fast local delivery.
-            </p>
-            <a href="#store-products" class="hero-cta-btn" data-translate="hero_cta">Start Shopping</a>
-        </div>
-    </section>
-
-    <!-- Filters and Sorting Bar -->
-    <main class="store-container" id="store-products" style="max-width: 1200px; margin: 0 auto; padding: 0 20px;">
-        <div class="filter-bar">
-            <!-- Categories List -->
-            <div class="categories-list">
-                <a href="{% url 'shop:product_list' %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}{% if current_sort != 'newest' %}{% if search_query %}&{% else %}?{% endif %}sort={{ current_sort }}{% endif %}"
-                   class="category-pill {% if not category %}active{% endif %}" data-translate="all_collections">
-                   All Collections
-                </a>
-                {% for c in categories %}
-                    <a href="{% url 'shop:product_list_by_category' c.slug %}{% if search_query %}?q={{ search_query|urlencode }}{% endif %}{% if current_sort != 'newest' %}{% if search_query %}&{% else %}?{% endif %}sort={{ current_sort }}{% endif %}"
-                       class="category-pill {% if category.slug == c.slug %}active{% endif %}" data-translate-category="{{ c.name }}">
-                       {{ c.name }}
-                    </a>
-                {% endfor %}
-            </div>
-
-            <!-- Sorting & Size Selector -->
-            <div class="sort-container">
-                {% if available_sizes|length > 1 %}
-                    <select id="size-filter-select" class="sort-select" aria-label="Filter by size">
-                        <option value="">All Sizes</option>
-                        {% for sz in available_sizes %}
-                            <option value="{{ sz }}" {% if size_filter == sz %}selected{% endif %}>{{ sz }}</option>
-                        {% endfor %}
-                    </select>
-                {% endif %}
-                <label for="sort-select" class="sort-label" data-translate="sort_label">Sort By:</label>
-                <select id="sort-select" class="sort-select" aria-label="Sort products">
-                    <option value="newest" {% if current_sort == 'newest' %}selected{% endif %} data-translate="sort_newest">Newest First</option>
-                    <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %} data-translate="sort_price_low">Price: Low to High</option>
-                    <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %} data-translate="sort_price_high">Price: High to Low</option>
-                    <option value="rating" {% if current_sort == 'rating' %}selected{% endif %}>Top Rated</option>
-                </select>
-            </div>
-        </div>
-
-        <!-- Filter Context Indicators -->
-        {% if search_query or category or size_filter %}
-            <div class="results-indicator">
-                <span data-translate="showing_results">Showing results</span>
-                {% if category %} <span data-translate="for_category">for category</span> <span>"{{ category.name }}"</span>{% endif %}
-                {% if search_query %} <span data-translate="matching_query">matching query</span> <span>"{{ search_query }}"</span>{% endif %}
-                {% if size_filter %} | Size: <span>"{{ size_filter }}"</span>{% endif %}
-                | <a href="{% url 'shop:product_list' %}" style="color: var(--accent-gold); font-weight: 600; text-decoration: none; border-bottom: 1px dotted var(--accent-gold);" data-translate="clear_all_filters">Clear All Filters</a>
-            </div>
-        {% endif %}
-
-        <!-- Product Grid -->
-        <div class="product-grid">
-            {% for product in products %}
-                {% with default_variant=product.variants.all|first %}
-                <div class="product-card" id="product-card-{{ product.id }}" data-product-id="{{ product.id }}">
-                    <div class="product-image-wrapper js-open-quickview" data-product-id="{{ product.id }}">
-                        {% if product.stock <= 0 %}
-                            <span class="badge badge-sold-out">Sold Out</span>
-                        {% elif product.stock <= 3 %}
-                            <span class="badge badge-low-stock">Only {{ product.stock }} Left</span>
-                        {% elif product.is_new_arrival %}
-                            <span class="badge badge-new">New Arrival</span>
-                        {% elif product.is_best_seller %}
-                            <span class="badge badge-new">Best Seller</span>
-                        {% elif product.is_featured %}
-                            <span class="badge badge-new">Featured</span>
-                        {% endif %}
-
-                        {% if product.main_image_url %}
-                            <img src="{{ product.main_image_url }}" alt="{{ product.name }}" loading="lazy">
-                        {% else %}
-                            <img src="https://via.placeholder.com/280x250?text=No+Image" alt="No image available">
-                        {% endif %}
-                    </div>
-
-                    <div class="product-info">
-                        <span class="product-category-name">{{ product.category.name }}</span>
-                        <h3 class="product-title js-open-quickview" data-product-id="{{ product.id }}">{{ product.name }}</h3>
-
-                        <div class="product-meta">
-                            <span class="product-price">
-                                {{ product.price|floatformat:0|intcomma }} MMK
-                                {% if product.discount_percent > 0 %}
-                                    <small class="product-mrp">{{ product.mrp|floatformat:0|intcomma }} MMK</small>
-                                {% endif %}
-                            </span>
-                            <span class="stock-status {% if product.stock <= 0 %}sold-out{% elif product.stock <= 3 %}low-stock{% endif %}">
-                                {% if product.stock > 0 %}In Stock{% else %}Out of Stock{% endif %}
-                            </span>
-                        </div>
-
-                        <div class="card-actions">
-                            <button type="button" class="btn btn-outline js-open-quickview" data-product-id="{{ product.id }}" aria-label="View details of {{ product.name }}">
-                                Details
-                            </button>
-                            <button type="button"
-                                    class="btn btn-primary js-quick-add"
-                                    data-product-id="{{ product.id }}"
-                                    data-variant-id="{{ default_variant.id|default:'' }}"
-                                    {% if product.stock <= 0 or not default_variant %}disabled{% endif %}
-                                    aria-label="Add {{ product.name }} to bag">
-                                Add Bag 🛍️
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                {% endwith %}
-            {% empty %}
-                <div class="empty-state">
-                    <span class="empty-state-icon">🌸</span>
-                    <h3 class="empty-state-title" data-translate="empty_title">No Items Found</h3>
-                    <p class="empty-state-description" data-translate="empty_desc">
-                        We couldn't find any products matching your selection. Please adjust your search keyword or check other categories!
-                    </p>
-                    <a href="{% url 'shop:product_list' %}" class="empty-state-btn" data-translate="empty_btn">Show All Products</a>
-                </div>
-            {% endfor %}
-        </div>
-    </main>
-
-    <!-- Shopping Cart Backdrop Drawer -->
-    <div id="cart-drawer-backdrop" class="cart-drawer-backdrop"></div>
-    <aside id="cart-drawer" class="cart-drawer" aria-label="Shopping bag">
-        <div class="cart-header">
-            <h2><span>🛍️</span> <span data-translate="cart_title">My Shopping Bag</span></h2>
-            <button type="button" id="cart-close-btn" class="cart-close-btn" aria-label="Close bag">&times;</button>
-        </div>
-
-        <div id="cart-warnings" class="cart-warnings" hidden></div>
-
-        <div class="cart-items-list" id="cart-items-list"></div>
-
-        <div class="cart-footer">
-            <!-- Coupon form -->
-            <form id="cart-coupon-form" class="coupon-row">
-                <input type="text" id="cart-coupon-input" name="coupon_code" placeholder="Coupon code..." class="coupon-input" aria-label="Coupon code">
-                <button type="submit" class="btn btn-outline coupon-btn">Apply</button>
-            </form>
-            <div id="cart-coupon-status" class="coupon-status" aria-live="polite"></div>
-
-            <div class="cart-totals">
-                <div class="cart-total-row">
-                    <span data-translate="cart_subtotal_label">Subtotal:</span>
-                    <span id="cart-subtotal">0 MMK</span>
-                </div>
-                <div class="cart-total-row" id="cart-discount-row" hidden>
-                    <span>Discount:</span>
-                    <span id="cart-discount" class="cart-discount-value">-0 MMK</span>
-                </div>
-                <div class="cart-total-row">
-                    <span data-translate="cart_delivery_label">Delivery Charge:</span>
-                    <span id="cart-delivery-fee" class="delivery-fee-value is-free">FREE</span>
-                </div>
-                <div id="cart-delivery-info" class="cart-delivery-info"></div>
-                <div class="cart-total-row grand-total">
-                    <span data-translate="cart_grand_total_label">Grand Total:</span>
-                    <span id="cart-grandtotal">0 MMK</span>
-                </div>
-            </div>
-            <button type="button" id="cart-checkout-btn" class="cart-checkout-btn">
-                <span data-translate="checkout_btn">Proceed to Checkout</span>
-            </button>
-        </div>
-    </aside>
-
-    <!-- Native Accessible Quick View <dialog> -->
-    <dialog id="quick-view-modal" class="store-dialog" closedby="any" aria-labelledby="modal-title">
-        <div class="modal-content">
-            <button type="button" id="quick-view-close-btn" class="modal-close-btn" aria-label="Close product details">&times;</button>
-            <div class="modal-body">
-                <div>
-                    <div class="modal-img-wrapper">
-                        <img id="modal-img" src="" alt="Product image detail" class="modal-img">
-                    </div>
-                    <div id="modal-gallery-thumbs" class="modal-gallery-thumbs"></div>
-                </div>
-                <div class="modal-info">
-                    <span class="modal-category" id="modal-category">Category</span>
-                    <h1 class="modal-title" id="modal-title">Product Title</h1>
-                    <div class="modal-price" id="modal-price">0 MMK</div>
-                    <span class="modal-status-badge in-stock" id="modal-status">In Stock</span>
-
-                    <!-- Variant Selection -->
-                    <div id="modal-variants-box" class="modal-variants-box">
-                        <label for="modal-variant-select" class="field-label">Select Size / Color:</label>
-                        <select id="modal-variant-select" class="store-input"></select>
-                    </div>
-
-                    <div class="modal-description" id="modal-description"></div>
-
-                    <div id="modal-reviews-summary" class="modal-reviews-summary"></div>
-
-                    <div class="modal-actions">
-                        <button type="button" class="btn btn-primary" id="modal-add-to-cart-btn" style="padding: 12px 25px;">
-                            <span data-translate="btn_add_bag">Add to Bag 🛍️</span>
-                        </button>
-                        <button type="button" class="btn btn-outline" id="modal-wishlist-btn" style="flex: 0 0 auto;">
-                            ❤️ Wishlist
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </dialog>
-
-    <!-- Native Accessible Checkout & KBZPay Payment <dialog> -->
-    <dialog id="checkout-modal" class="store-dialog checkout-dialog" closedby="closerequest" aria-labelledby="checkout-dialog-title">
-        <div class="modal-content checkout-content">
-            <button type="button" id="checkout-close-btn" class="modal-close-btn" aria-label="Close checkout">&times;</button>
-            <div id="checkout-step-form" class="checkout-pane">
-                <h1 id="checkout-dialog-title" class="checkout-heading">Checkout — 555 Store</h1>
-                <form id="checkout-form" class="store-form" novalidate>
-                    <div id="checkout-saved-addresses" class="saved-addresses-bar" hidden>
-                        <label for="checkout-address-select" class="field-label">Saved Delivery Address</label>
-                        <select id="checkout-address-select" class="store-input"></select>
-                    </div>
-                    <div class="form-grid-2">
-                        <div class="field-group">
-                            <label for="co-name" class="field-label">Full Name *</label>
-                            <input id="co-name" name="customer_name" type="text" class="store-input" autocomplete="name" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="co-phone" class="field-label">Phone Number (Myanmar) *</label>
-                            <input id="co-phone" name="customer_phone" type="tel" class="store-input" autocomplete="tel" placeholder="09..." required>
-                        </div>
-                    </div>
-                    <div class="form-grid-2">
-                        <div class="field-group">
-                            <label for="co-email" class="field-label">Email (for order updates)</label>
-                            <input id="co-email" name="customer_email" type="email" class="store-input" autocomplete="email">
-                        </div>
-                        <div class="field-group">
-                            <label for="co-township" class="field-label">Township *</label>
-                            <input id="co-township" name="township" list="township-datalist" class="store-input" placeholder="e.g. Bahan, Sanchaung, Pabedan" required>
-                            <datalist id="township-datalist"></datalist>
-                        </div>
-                    </div>
-                    <div class="form-grid-2">
-                        <div class="field-group">
-                            <label for="co-city" class="field-label">City *</label>
-                            <input id="co-city" name="city" type="text" class="store-input" value="Yangon" required>
-                        </div>
-                        <div class="field-group">
-                            <label for="co-address" class="field-label">Street Address / Building *</label>
-                            <input id="co-address" name="address_line1" type="text" class="store-input" autocomplete="street-address" required>
-                        </div>
-                    </div>
-                    <div class="field-group">
-                        <label for="co-notes" class="field-label">Delivery Notes (Optional)</label>
-                        <input id="co-notes" name="customer_notes" type="text" class="store-input" placeholder="Landmark, preferred delivery time...">
-                    </div>
-
-                    <fieldset class="payment-fieldset">
-                        <legend class="field-label">Payment Method</legend>
-                        <label class="radio-card">
-                            <input type="radio" name="payment_method" value="KBZPAY" checked>
-                            <span><strong>KBZPay</strong> — Scan Store QR &amp; Submit Payment Proof (Manager Verified)</span>
-                        </label>
-                        <label class="radio-card">
-                            <input type="radio" name="payment_method" value="COD">
-                            <span><strong>Cash on Delivery (COD)</strong> — Pay upon local delivery (eligible zones &amp; amounts)</span>
-                        </label>
-                    </fieldset>
-
-                    <div id="checkout-summary-box" class="checkout-summary-box"></div>
-                    <div id="checkout-error-msg" class="form-error-banner" role="alert" aria-live="polite" hidden></div>
-
-                    <button type="submit" id="place-order-submit-btn" class="btn btn-primary checkout-submit-btn">
-                        Place Order
-                    </button>
-                </form>
-            </div>
-
-            <!-- Post-Order Confirmation & KBZPay Proof Submission Step -->
-            <div id="checkout-step-payment" class="checkout-pane" hidden>
-                <h1 class="checkout-heading">Order Confirmed in System!</h1>
-                <div id="order-placed-banner" class="order-placed-banner"></div>
-                <div id="kbzpay-instructions-box" class="kbzpay-box" hidden>
-                    <h3>Complete Payment via KBZPay</h3>
-                    <div class="kbzpay-details-grid">
-                        <div id="kbzpay-qr-container" class="kbzpay-qr-container"></div>
-                        <div>
-                            <p><strong>Account Name:</strong> <span id="kbzpay-acct-name"></span></p>
-                            <p><strong>KBZPay Phone/Account:</strong> <span id="kbzpay-acct-num"></span></p>
-                            <p><strong>Amount Payable:</strong> <span id="kbzpay-amount-due" style="color: var(--primary-maroon); font-weight: 700;"></span></p>
-                            <p id="kbzpay-instructions-text" style="margin-top: 8px; font-size: 0.9rem;"></p>
-                        </div>
-                    </div>
-                    <form id="kbzpay-proof-form" class="store-form" style="margin-top: 15px;">
-                        <div class="form-grid-2">
-                            <div class="field-group">
-                                <label for="kp-ref" class="field-label">KBZPay Transaction Reference *</label>
-                                <input id="kp-ref" name="customer_reference" type="text" class="store-input" placeholder="e.g. Last 6 digits or Txn ID" required>
-                            </div>
-                            <div class="field-group">
-                                <label for="kp-amount" class="field-label">Transferred Amount (MMK)</label>
-                                <input id="kp-amount" name="submitted_amount" type="text" inputmode="numeric" class="store-input">
-                            </div>
-                        </div>
-                        <div class="field-group">
-                            <label for="kp-proof" class="field-label">Payment Screenshot (Optional, JPG/PNG/WEBP &le; 5MB)</label>
-                            <input id="kp-proof" name="proof_image" type="file" accept=".jpg,.jpeg,.png,.webp" class="store-input">
-                        </div>
-                        <div id="kp-status-msg" class="form-status-banner" aria-live="polite" hidden></div>
-                        <button type="submit" id="kp-submit-btn" class="btn btn-primary">Submit Payment Proof</button>
-                    </form>
-                </div>
-                <div class="post-order-actions">
-                    <a id="track-created-order-link" href="{% url 'shop:order_track' %}" class="btn btn-outline">Track This Order</a>
-                    <a id="viber-chat-order-link" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}" class="btn btn-accent" target="_blank" style="background:#7360f2; border-color:#7360f2; color:#fff;">📱 Open in Viber</a>
-                    <button type="button" id="copy-viber-order-btn" class="btn btn-primary" style="flex:1 1 100%; margin-top:6px;">📋 Copy Order Details</button>
-                </div>
-                <div id="viber-order-preview-box" style="margin-top:14px; padding:12px; background:var(--bg-white); border:1px solid var(--border-color); border-radius:10px; font-size:0.85rem; line-height:1.6;" hidden>
-                    <div style="font-weight:700; color:var(--deep-burgundy); margin-bottom:6px;">💬 Viber သို့ ပေးပို့မည့် အော်ဒါအချက်အလက်များ:</div>
-                    <pre id="viber-order-text-content" style="white-space:pre-wrap; word-break:break-word; font-family:inherit; background:var(--warm-ivory); padding:10px; border-radius:6px; font-size:0.82rem; margin:0;"></pre>
-                    <div id="viber-copy-status" style="margin-top:6px; color:#2e7d32; font-weight:600; font-size:0.8rem;" hidden>✅ အချက်အလက်များ ကူးယူပြီးပါပြီ (Copied to Clipboard!) Viber တွင် Paste လုပ်၍ ပို့နိုင်ပါသည်။</div>
-                </div>
-            </div>
-        </div>
-    </dialog>
-
-    <!-- Premium Footer Section -->
-    <footer class="footer">
-        <div class="footer-grid">
-            <div class="footer-col">
-                <h3 class="brand-title" style="color: var(--accent-gold); font-size: 1.5rem; letter-spacing: 1px;">✨ {{ store_settings.store_name }}</h3>
-                <p style="margin-top: 15px; line-height: 1.7;" data-translate="footer_about">
-                    Your premium gateway to exquisite Indian fashion, pure organic mehendi, elegant traditional dress wear, and authentic puja essentials based right here in Yangon, Myanmar. We bridge quality, tradition, and reliable service.
-                </p>
-                <div class="social-links">
-                    <a href="https://wa.me/{{ store_settings.store_phone|cut:'+' }}" class="social-icon" target="_blank" rel="noopener" aria-label="Contact via WhatsApp">💬</a>
-                    <a href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}" class="social-icon" target="_blank" rel="noopener" aria-label="Contact via Viber">📞</a>
-                </div>
-            </div>
-
-            <div class="footer-col">
-                <h3 data-translate="footer_col_collections">Our Collections</h3>
-                <ul>
-                    <li><a href="{% url 'shop:product_list' %}" data-translate="all_collections">All Products</a></li>
-                    {% for c in categories %}
-                        <li><a href="{% url 'shop:product_list_by_category' c.slug %}" data-translate-category="{{ c.name }}">{{ c.name }}</a></li>
+<section class="catalog" id="products" aria-labelledby="catalog-title">
+    <div class="catalog-head">
+        <h2 id="catalog-title" class="section-title">
+            {% if category %}{% bi category.name category.name_my|default:category.name %}
+            {% elif search_query %}{% bi "Search results" "ရှာဖွေမှု ရလဒ်" %}
+            {% else %}{% bi "Latest arrivals" "နောက်ဆုံးရောက် ပစ္စည်းများ" %}{% endif %}
+        </h2>
+        <div class="catalog-tools">
+            {% if available_sizes|length > 1 %}
+                <label class="visually-hidden" for="size-filter-select">Size · အရွယ်အစား</label>
+                <select id="size-filter-select" class="select-sm">
+                    <option value="">Size · ဆိုဒ်</option>
+                    {% for sz in available_sizes %}
+                        <option value="{{ sz }}" {% if size_filter == sz %}selected{% endif %}>{{ sz }}</option>
                     {% endfor %}
-                </ul>
-            </div>
-
-            <div class="footer-col">
-                <h3 data-translate="footer_col_support">Delivery & Support</h3>
-                <p>📍 {{ store_settings.store_address }}</p>
-                {% if store_settings.store_phone %}
-                    <p>📞 <span data-translate="footer_phone">Phone</span>: {{ store_settings.store_phone }}</p>
-                {% endif %}
-                {% if store_settings.support_hours %}
-                    <p>🕒 <span data-translate="footer_hours">Hours</span>: {{ store_settings.support_hours }}</p>
-                {% endif %}
-                <p><a href="/locations/" style="color: var(--accent-gold); text-decoration: none; font-weight: 600;" data-translate="nav_locations">📍 Locations</a></p>
-                <p style="margin-top: 15px; border-top: 1px solid rgba(184, 154, 99, 0.2); padding-top: 10px; font-size: 0.85rem; font-style: italic; color: var(--accent-gold);" data-translate="footer_policy_note">
-                    🛵 Downtown Yangon delivery: Same-Day / Next-Day.<br>
-                    💳 Pay securely via KBZPay (manual manager verification) or eligible Cash on Delivery.
-                </p>
-            </div>
+                </select>
+            {% endif %}
+            <label class="visually-hidden" for="sort-select">Sort · စီရန်</label>
+            <select id="sort-select" class="select-sm">
+                <option value="newest" {% if current_sort == 'newest' %}selected{% endif %}>Newest · အသစ်ဆုံး</option>
+                <option value="price_low" {% if current_sort == 'price_low' %}selected{% endif %}>Price ↑ · ဈေးနည်းမှ</option>
+                <option value="price_high" {% if current_sort == 'price_high' %}selected{% endif %}>Price ↓ · ဈေးများမှ</option>
+                <option value="rating" {% if current_sort == 'rating' %}selected{% endif %}>Top rated · အကောင်းဆုံး</option>
+            </select>
         </div>
+    </div>
 
-        <div class="footer-bottom">
-            <p data-translate="footer_copy">&copy; 2026 {{ store_settings.store_name }}. All Rights Reserved. Yangon, Myanmar.</p>
-            <div class="footer-bottom-links">
-                <a href="/locations/" data-translate="nav_locations">📍 Locations</a>
-                <a href="{% url 'shop:privacy_policy' %}" data-translate="footer_privacy">Privacy Policy</a>
-                <a href="{% url 'shop:terms_of_service' %}" data-translate="footer_terms">Terms of Service</a>
+    {% if search_query or size_filter %}
+        <p class="filter-note">
+            {% if search_query %}“{{ search_query }}”{% endif %}{% if size_filter %} · Size {{ size_filter }}{% endif %}
+            · <a href="{% if category %}{% url 'shop:product_list_by_category' category.slug %}{% else %}{% url 'shop:product_list' %}{% endif %}">{% bi "Clear" "ဖယ်ရှားမည်" %}</a>
+        </p>
+    {% endif %}
+
+    <div class="product-grid">
+        {% for product in products %}
+            {% with default_variant=product.variants.all|first %}
+            <article class="product-card" id="product-card-{{ product.id }}">
+                <button type="button" class="product-media js-open-quickview" data-product-id="{{ product.id }}" aria-label="{{ product.name }}">
+                    {% if product.main_image_url %}
+                        <img src="{{ product.main_image_url }}" alt="{{ product.name }}" loading="lazy" decoding="async" width="400" height="500">
+                    {% else %}
+                        <span class="product-media-empty" aria-hidden="true">555</span>
+                    {% endif %}
+                    {% if product.stock <= 0 %}
+                        <span class="tag tag--muted">{% bi "Sold out" "ကုန်သွားပါပြီ" %}</span>
+                    {% elif product.discount_percent > 0 %}
+                        <span class="tag tag--sale">-{{ product.discount_percent }}%</span>
+                    {% elif product.stock <= 3 %}
+                        <span class="tag tag--warn">{% bi "Few left" "နည်းနည်းသာ ကျန်" %}</span>
+                    {% elif product.is_new_arrival %}
+                        <span class="tag">{% bi "New" "အသစ်" %}</span>
+                    {% elif product.is_best_seller %}
+                        <span class="tag">{% bi "Best seller" "အရောင်းရဆုံး" %}</span>
+                    {% endif %}
+                </button>
+                <div class="product-body">
+                    <p class="product-cat">{{ product.category.name_my|default:product.category.name }}</p>
+                    <h3 class="product-name">
+                        <button type="button" class="js-open-quickview" data-product-id="{{ product.id }}">
+                            <span>{{ product.name }}</span>
+                            {% if product.name_my %}<span class="product-name-my" lang="my">{{ product.name_my }}</span>{% endif %}
+                        </button>
+                    </h3>
+                    <p class="product-price">
+                        <span class="price">{{ product.price|mmk }} <small>Ks</small></span>
+                        {% if product.discount_percent > 0 %}<s class="price-was">{{ product.mrp|mmk }}</s>{% endif %}
+                    </p>
+                    <button type="button" class="btn btn--primary btn--sm btn--block js-quick-add"
+                            data-product-id="{{ product.id }}" data-variant-id="{{ default_variant.id|default:'' }}"
+                            data-variant-count="{{ product.variants.all|length }}"
+                            {% if product.stock <= 0 or not default_variant %}disabled{% endif %}>
+                        {% if product.stock <= 0 %}{% bi "Sold out" "ကုန်ပါပြီ" %}{% else %}{% bi "Add to bag" "ခြင်းထဲ ထည့်မည်" %}{% endif %}
+                    </button>
+                </div>
+            </article>
+            {% endwith %}
+        {% empty %}
+            <div class="empty">
+                <p class="empty-title">{% bi "Nothing found" "ပစ္စည်း မတွေ့ပါ" %}</p>
+                <p class="empty-text">{% bi "Try another word or browse all products." "အခြားစကားလုံးဖြင့် ရှာကြည့်ပါ သို့မဟုတ် ပစ္စည်းအားလုံးကို ကြည့်ပါ။" %}</p>
+                <a href="{% url 'shop:product_list' %}" class="btn btn--outline">{% bi "See all products" "ပစ္စည်းအားလုံး ကြည့်မည်" %}</a>
             </div>
-        </div>
-    </footer>
+        {% endfor %}
+    </div>
+</section>
 
-    <script src="{% static 'shop/js/cart.js' %}?v=1.3"></script>
-</body>
-</html>
+<dialog id="quick-view-modal" class="sheet sheet--product" aria-labelledby="modal-title">
+    <div class="sheet-head sheet-head--floating">
+        <button type="button" class="icon-btn js-close-dialog" aria-label="Close · ပိတ်မည်">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+    </div>
+    <div class="qv">
+        <div class="qv-media">
+            <img id="modal-img" src="" alt="" class="qv-img">
+            <div id="modal-gallery-thumbs" class="qv-thumbs"></div>
+        </div>
+        <div class="qv-info">
+            <p class="product-cat" id="modal-category"></p>
+            <h2 class="qv-title" id="modal-title"></h2>
+            <p class="qv-title-my" id="modal-title-my" lang="my" hidden></p>
+            <p class="qv-price"><span id="modal-price"></span> <s class="price-was" id="modal-mrp" hidden></s></p>
+            <p id="modal-status" class="stock"></p>
+
+            <div id="modal-variants-box" class="field">
+                <span class="label" id="variant-label">{% bi "Choose size / colour" "ဆိုဒ် / အရောင် ရွေးပါ" %}</span>
+                <div id="modal-variant-options" class="variant-options" role="radiogroup" aria-labelledby="variant-label"></div>
+            </div>
+
+            <div class="qv-actions">
+                <button type="button" class="btn btn--primary btn--lg" id="modal-add-to-cart-btn">{% bi "Add to bag" "ခြင်းထဲ ထည့်မည်" %}</button>
+                <button type="button" class="btn btn--outline btn--lg btn--icon" id="modal-wishlist-btn" aria-label="Save to wishlist · သိမ်းထားမည်">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg>
+                </button>
+            </div>
+
+            <div class="qv-desc">
+                <p id="modal-description"></p>
+                <p id="modal-description-my" lang="my" hidden></p>
+            </div>
+            <p id="modal-reviews-summary" class="hint"></p>
+        </div>
+    </div>
+</dialog>
+{% endblock %}

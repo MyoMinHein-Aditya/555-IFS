@@ -1,684 +1,75 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Store Locations | {{ store_settings.store_name|default:'555 Indian Fashion Store' }}</title>
-
-    <!-- SEO Meta Tags -->
-    <meta name="description" content="Visit official {{ store_settings.store_name|default:'555 Indian Fashion Store' }} branches in Mandalay and Yangon, Myanmar. View official addresses, branch status, and Google Maps directions.">
-
-    <!-- Central Stylesheet -->
-    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
-
-    <!-- Official Brand Color Tokens & Store Locations Styling -->
-    <style>
-        :root {
-            --deep-burgundy: #5C1A24;
-            --dark-wine: #2D1A1F;
-            --warm-ivory: #F5EDE6;
-            --dusty-rose: #D9A0A7;
-            --accent-gold: #B89A63;
-        }
-
-        body.locations-page {
-            background-color: var(--warm-ivory);
-            color: var(--dark-wine);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .locations-page .navbar {
-            background: color-mix(in srgb, var(--warm-ivory) 94%, transparent);
-            border-bottom: 2px solid var(--accent-gold);
-        }
-
-        .locations-page .brand-name {
-            color: var(--deep-burgundy);
-        }
-
-        .locations-page .brand-tagline {
-            color: var(--accent-gold);
-        }
-
-        .locations-page .search-submit-btn {
-            background: var(--deep-burgundy);
-            color: var(--warm-ivory);
-        }
-
-        .locations-page .search-submit-btn:hover {
-            background: var(--accent-gold);
-            color: var(--dark-wine);
-        }
-
-        .locations-page .nav-link-pill {
-            color: var(--deep-burgundy);
-            background: var(--warm-ivory);
-            border-color: var(--accent-gold);
-        }
-
-        .locations-page .nav-link-pill:hover,
-        .locations-page .nav-link-pill.active {
-            background: var(--deep-burgundy);
-            color: var(--warm-ivory);
-            border-color: var(--deep-burgundy);
-        }
-
-        .locations-page .lang-switch {
-            background-color: var(--warm-ivory);
-            border-color: var(--accent-gold);
-        }
-
-        .locations-page .lang-btn {
-            color: var(--dark-wine);
-        }
-
-        .locations-page .lang-btn.active,
-        .locations-page .lang-btn:hover {
-            color: var(--deep-burgundy);
-            border-bottom-color: var(--accent-gold);
-        }
-
-        /* Hero Section */
-        .locations-hero {
-            background: linear-gradient(135deg, var(--dark-wine) 0%, var(--deep-burgundy) 100%);
-            color: var(--warm-ivory);
-            padding: 56px 6% 64px;
-            text-align: center;
-            position: relative;
-            overflow: hidden;
-            border-bottom: 4px solid var(--accent-gold);
-        }
-
-        .locations-hero-pattern {
-            position: absolute;
-            inset: 0;
-            opacity: 0.12;
-            background-image:
-                radial-gradient(var(--accent-gold) 1.5px, transparent 1.5px),
-                radial-gradient(var(--dusty-rose) 1.5px, transparent 1.5px);
-            background-size: 38px 38px;
-            background-position: 0 0, 19px 19px;
-            pointer-events: none;
-        }
-
-        .locations-hero-inner {
-            position: relative;
-            z-index: 1;
-            max-width: 780px;
-            margin: 0 auto;
-        }
-
-        .locations-hero-eyebrow {
-            font-size: 0.9rem;
-            text-transform: uppercase;
-            letter-spacing: 3.5px;
-            color: var(--accent-gold);
-            font-weight: 700;
-            margin-bottom: 12px;
-        }
-
-        .locations-hero-title {
-            font-size: clamp(1.9rem, 4vw, 2.8rem);
-            color: var(--warm-ivory);
-            line-height: 1.2;
-            margin-bottom: 16px;
-        }
-
-        .locations-hero-desc {
-            font-size: 1.02rem;
-            color: var(--dusty-rose);
-            max-width: 640px;
-            margin: 0 auto;
-            line-height: 1.7;
-        }
-
-        /* Main Container */
-        .locations-main {
-            flex: 1 0 auto;
-            width: 100%;
-            max-width: 1180px;
-            margin: 0 auto;
-            padding: 40px 20px 64px;
-        }
-
-        .locations-section-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-bottom: 26px;
-            padding-bottom: 14px;
-            border-bottom: 1px solid color-mix(in srgb, var(--accent-gold) 45%, transparent);
-        }
-
-        .locations-section-title {
-            font-size: 1.7rem;
-            color: var(--deep-burgundy);
-            margin-bottom: 4px;
-        }
-
-        .locations-section-subtitle {
-            font-size: 0.92rem;
-            color: var(--dark-wine);
-            opacity: 0.85;
-        }
-
-        .locations-count-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 14px;
-            border-radius: 999px;
-            background: var(--dark-wine);
-            color: var(--warm-ivory);
-            border: 1px solid var(--accent-gold);
-            font-size: 0.82rem;
-            font-weight: 600;
-        }
-
-        /* Branch Cards Grid */
-        .locations-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-            gap: 26px;
-        }
-
-        .branch-card {
-            background: color-mix(in srgb, var(--warm-ivory) 85%, white);
-            border: 1px solid var(--accent-gold);
-            border-top: 5px solid var(--deep-burgundy);
-            border-radius: 18px;
-            padding: 26px;
-            display: flex;
-            flex-direction: column;
-            gap: 18px;
-            box-shadow: 0 10px 28px color-mix(in srgb, var(--dark-wine) 10%, transparent);
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
-        }
-
-        .branch-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 16px 36px color-mix(in srgb, var(--deep-burgundy) 16%, transparent);
-        }
-
-        .branch-card-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .branch-badges-group {
-            display: flex;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .branch-code-badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 4px 12px;
-            border-radius: 8px;
-            background: var(--deep-burgundy);
-            color: var(--warm-ivory);
-            font-size: 0.8rem;
-            font-weight: 700;
-            letter-spacing: 1px;
-        }
-
-        .branch-type-badge {
-            display: inline-flex;
-            align-items: center;
-            padding: 4px 12px;
-            border-radius: 999px;
-            background: color-mix(in srgb, var(--accent-gold) 22%, var(--warm-ivory));
-            color: var(--dark-wine);
-            border: 1px solid var(--accent-gold);
-            font-size: 0.76rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .branch-status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 12px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            letter-spacing: 0.4px;
-        }
-
-        .branch-status-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            display: inline-block;
-            background: currentColor;
-        }
-
-        .branch-status-badge.status-active {
-            background: color-mix(in srgb, var(--accent-gold) 24%, var(--warm-ivory));
-            color: var(--deep-burgundy);
-            border: 1px solid var(--accent-gold);
-        }
-
-        .branch-status-badge.status-paused {
-            background: color-mix(in srgb, var(--dusty-rose) 35%, var(--warm-ivory));
-            color: var(--dark-wine);
-            border: 1px solid var(--dusty-rose);
-        }
-
-        .branch-status-badge.status-closed {
-            background: var(--dark-wine);
-            color: var(--dusty-rose);
-            border: 1px solid var(--dusty-rose);
-        }
-
-        .branch-name {
-            font-size: 1.45rem;
-            color: var(--deep-burgundy);
-            line-height: 1.3;
-            margin: 0;
-        }
-
-        .branch-details-list {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-            flex: 1 0 auto;
-        }
-
-        .branch-detail-item {
-            display: grid;
-            grid-template-columns: 24px 1fr;
-            gap: 10px;
-            align-items: start;
-            padding: 10px 12px;
-            border-radius: 12px;
-            background: var(--warm-ivory);
-            border: 1px solid color-mix(in srgb, var(--accent-gold) 35%, transparent);
-        }
-
-        .branch-detail-icon {
-            font-size: 1.05rem;
-            line-height: 1.4;
-        }
-
-        .branch-detail-label {
-            display: block;
-            font-size: 0.74rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: var(--deep-burgundy);
-            margin-bottom: 2px;
-        }
-
-        .branch-detail-value {
-            font-size: 0.94rem;
-            color: var(--dark-wine);
-            font-style: normal;
-            line-height: 1.5;
-            word-break: break-word;
-        }
-
-        .branch-phone-link {
-            color: var(--deep-burgundy);
-            font-weight: 600;
-            text-decoration: none;
-            border-bottom: 1px dotted var(--accent-gold);
-        }
-
-        .branch-phone-link:hover {
-            color: var(--dark-wine);
-            border-bottom-color: var(--deep-burgundy);
-        }
-
-        .branch-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            padding-top: 6px;
-            border-top: 1px solid color-mix(in srgb, var(--accent-gold) 35%, transparent);
-        }
-
-        .branch-directions-btn {
-            flex: 1 1 180px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            min-height: 44px;
-            padding: 10px 18px;
-            border-radius: 999px;
-            background: var(--deep-burgundy);
-            color: var(--warm-ivory);
-            border: 2px solid var(--deep-burgundy);
-            font-weight: 700;
-            font-size: 0.9rem;
-            text-decoration: none;
-            cursor: pointer;
-            transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-        }
-
-        .branch-directions-btn:hover {
-            background: var(--dark-wine);
-            border-color: var(--accent-gold);
-            color: var(--warm-ivory);
-        }
-
-        .branch-copy-btn {
-            flex: 0 1 auto;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            min-height: 44px;
-            padding: 10px 16px;
-            border-radius: 999px;
-            background: var(--warm-ivory);
-            color: var(--deep-burgundy);
-            border: 1.5px solid var(--accent-gold);
-            font-family: inherit;
-            font-weight: 600;
-            font-size: 0.85rem;
-            cursor: pointer;
-            transition: background-color 0.2s ease, color 0.2s ease;
-        }
-
-        .branch-copy-btn:hover {
-            background: var(--accent-gold);
-            color: var(--dark-wine);
-        }
-
-        .locations-empty-state {
-            grid-column: 1 / -1;
-            text-align: center;
-            padding: 56px 24px;
-            border-radius: 18px;
-            background: var(--warm-ivory);
-            border: 1px dashed var(--accent-gold);
-            color: var(--dark-wine);
-        }
-
-        .locations-empty-state h3 {
-            color: var(--deep-burgundy);
-            margin-bottom: 8px;
-        }
-
-        /* Footer Alignment with Official Tokens */
-        .locations-page .footer {
-            background-color: var(--dark-wine);
-            color: var(--warm-ivory);
-            border-top: 3px solid var(--accent-gold);
-        }
-
-        .locations-page .footer-col h3 {
-            color: var(--accent-gold);
-        }
-
-        .locations-page .footer-col h3::after {
-            background-color: var(--accent-gold);
-        }
-
-        .locations-page .footer-col p,
-        .locations-page .footer-col ul li a {
-            color: var(--warm-ivory);
-            opacity: 0.88;
-        }
-
-        .locations-page .footer-col ul li a:hover,
-        .locations-page .footer-bottom-links a:hover {
-            color: var(--accent-gold);
-        }
-
-        .locations-page .social-icon {
-            border-color: var(--accent-gold);
-            color: var(--accent-gold);
-        }
-
-        .locations-page .social-icon:hover {
-            background-color: var(--accent-gold);
-            color: var(--dark-wine);
-        }
-
-        .locations-page .footer-bottom {
-            border-top-color: color-mix(in srgb, var(--accent-gold) 30%, transparent);
-        }
-
-        .locations-page .footer-bottom p,
-        .locations-page .footer-bottom-links a {
-            color: var(--dusty-rose);
-        }
-
-        @media screen and (max-width: 640px) {
-            .locations-hero {
-                padding: 42px 5% 48px;
-            }
-
-            .locations-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .branch-card {
-                padding: 20px;
-            }
-        }
-    </style>
-</head>
-<body class="locations-page" data-store-phone="{{ store_settings.store_phone|default:'+959988072590' }}" data-viber-number="{{ store_settings.store_viber_number|default:'+959988072590' }}">
-
-    <!-- Premium Navbar (Preserved from product_list.html) -->
-    <header class="navbar">
-        <!-- Logo -->
-        <a href="{% url 'shop:product_list' %}" class="logo-container" id="nav-logo">
-            <span class="logo-emoji">✨</span>
-            <div class="logo-text">
-                <span class="brand-name">555 Store</span>
-                <span class="brand-tagline" data-translate="brand_tagline">Indian Fashion &amp; Essentials</span>
+{% extends "shop/base.html" %}
+{% load storefront %}
+
+{% block title %}Our shops · ဆိုင်ခွဲများ{% endblock %}
+
+{% block content %}
+<header class="page-head">
+    <h1 class="page-title">Visit our shops</h1>
+    <p class="page-title-my" lang="my">ဆိုင်ခွဲများသို့ လာရောက် ဝယ်ယူနိုင်ပါသည်</p>
+    <p class="page-lead">
+        <span>Try on sarees and kurtis, pick up online orders, or just say hello.</span>
+        <span lang="my">ဆာရီ၊ ကူတီများကို ဝတ်ကြည့်နိုင်ပြီး အွန်လိုင်းအော်ဒါများကိုလည်း ဆိုင်တွင် လာယူနိုင်ပါသည်။</span>
+    </p>
+</header>
+
+<div class="branch-grid">
+    {% for branch in branches %}
+        <article class="card branch" data-branch-code="{{ branch.code }}">
+            <div class="branch-top">
+                <h2 class="branch-name">
+                    {{ branch.name }}
+                    <span lang="my">{% if branch.code == 'MDY' %}မန္တလေး ဆိုင်ခွဲ{% elif branch.code == 'YGN' %}ရန်ကုန် ဆိုင်ခွဲ{% else %}{{ branch.city }} ဆိုင်ခွဲ{% endif %}</span>
+                </h2>
+                {% if branch.operational_status == 'CLOSED' %}
+                    <span class="status status--err"><span>Closed</span><span lang="my">ပိတ်ထားသည်</span></span>
+                {% elif branch.operational_status == 'PAUSED' %}
+                    <span class="status status--warn"><span>Temporarily closed</span><span lang="my">ယာယီ ပိတ်ထားသည်</span></span>
+                {% else %}
+                    <span class="status status--ok"><span>Open</span><span lang="my">ဖွင့်သည်</span></span>
+                {% endif %}
             </div>
-        </a>
 
-        <!-- Search Input -->
-        <div class="search-container">
-            <search>
-                <form method="GET" action="{% url 'shop:product_list' %}" class="search-form" id="search-form">
-                    <input type="search" name="q" id="search-input" placeholder="Search sarees, mhendi, accessories..." data-translate-placeholder="search_placeholder" class="search-input" value="{{ search_query|default:'' }}" aria-label="Search items" autocomplete="off">
-                    <button type="submit" class="search-submit-btn" aria-label="Submit search">🔍</button>
-                </form>
-            </search>
+            <dl class="kv">
+                <dt>{% bi "Address" "လိပ်စာ" %}</dt>
+                <dd><address id="branch-address-{{ branch.code }}">{{ branch.address }}</address></dd>
+                {% if branch.contact_number %}
+                    <dt>{% bi "Phone" "ဖုန်း" %}</dt>
+                    <dd><a href="tel:{{ branch.contact_number|cut:' ' }}">{{ branch.contact_number }}</a></dd>
+                {% endif %}
+                {% if branch.opening_hours %}
+                    <dt>{% bi "Hours" "ဖွင့်ချိန်" %}</dt>
+                    <dd>{{ branch.opening_hours }}</dd>
+                {% endif %}
+                {% if branch.branch_type == 'PRIMARY' %}
+                    <dt>{% bi "Note" "မှတ်ချက်" %}</dt>
+                    <dd>{% bi "Main shop — online orders ship from here first." "ပင်မဆိုင် — အွန်လိုင်းအော်ဒါများကို ဤနေရာမှ ဦးစွာ ပို့ပါသည်။" %}</dd>
+                {% endif %}
+            </dl>
+
+            <div class="btn-row">
+                <a href="{{ branch.directions_url|default:'https://www.google.com/maps' }}" target="_blank" rel="noopener noreferrer" class="btn btn--primary">
+                    {% bi "Directions" "လမ်းညွှန်" %}
+                </a>
+                <button type="button" class="btn btn--outline js-copy" data-copy-target="branch-address-{{ branch.code }}">
+                    {% bi "Copy address" "လိပ်စာ ကူးမည်" %}
+                </button>
+            </div>
+        </article>
+    {% empty %}
+        <div class="card empty">
+            <p class="empty-title">{% bi "Shop details coming soon" "ဆိုင်အချက်အလက်များ မကြာမီ ထည့်ပါမည်" %}</p>
         </div>
+    {% endfor %}
+</div>
 
-        <!-- Actions (Shop, Track, Account, Manager & Language) -->
-        <div class="nav-actions">
-            <a href="{% url 'shop:product_list' %}" class="nav-link-pill" data-translate="nav_shop">🛍️ Shop</a>
-            <a href="{% url 'shop:order_track' %}" class="nav-link-pill" data-translate="nav_track">📦 Track Order</a>
-            <a href="{% url 'shop:account' %}" class="nav-link-pill" id="nav-account-link">
-                {% if user.is_authenticated %}👤 {{ user.first_name|default:user.username }}{% else %}👤 <span data-translate="nav_account">Account</span>{% endif %}
-            </a>
-            {% if is_admin %}
-                <a href="{% url 'shop:admin_panel' %}" class="nav-link-pill nav-link-manager">⚙️ Admin Panel</a>
-            {% endif %}
-
-            <!-- Language Switcher -->
-            <div class="lang-switch">
-                <button type="button" class="lang-btn active" id="lang-btn-en" data-lang="en">EN</button>
-                <span style="color: var(--accent-gold); font-weight: 300;">|</span>
-                <button type="button" class="lang-btn" id="lang-btn-my" data-lang="my">မြန်မာ</button>
-            </div>
-        </div>
-    </header>
-
-    <!-- Store Locations Hero Banner -->
-    <section class="locations-hero">
-        <div class="locations-hero-pattern"></div>
-        <div class="locations-hero-inner">
-            <p class="locations-hero-eyebrow" data-translate="loc_hero_subtitle">Official Boutiques in Myanmar</p>
-            <h1 class="locations-hero-title" data-translate="loc_hero_title">Visit Our Store Locations</h1>
-            <p class="locations-hero-desc" data-translate="loc_hero_desc">
-                Experience authentic Indian sarees, organic Mehendi, traditional attire, and puja essentials in person at our official Mandalay and Yangon branches.
-            </p>
-        </div>
-    </section>
-
-    <!-- Branch Cards Main Container -->
-    <main class="locations-main">
-        <div class="locations-section-header">
-            <div>
-                <h2 class="locations-section-title" data-translate="loc_section_title">Our Official Branches</h2>
-                <p class="locations-section-subtitle" data-translate="loc_section_subtitle">Verified store addresses, live operational status, and direct Google Maps navigation.</p>
-            </div>
-            <div class="locations-count-pill" id="locations-count-pill">
-                <span>📍</span>
-                <span id="locations-count-text">{{ branches|length }}</span>
-                <span data-translate="loc_branches_unit">Branches</span>
-            </div>
-        </div>
-
-        <div class="locations-grid" id="locations-grid" aria-live="polite">
-            {% for branch in branches %}
-                <article class="branch-card"
-                         data-branch-code="{{ branch.code }}"
-                         data-branch-status="{{ branch.operational_status }}"
-                         data-branch-type="{{ branch.branch_type }}">
-                    <div class="branch-card-top">
-                        <div class="branch-badges-group">
-                            <span class="branch-code-badge">{{ branch.code }}</span>
-                            <span class="branch-type-badge"
-                                  data-translate="{% if branch.branch_type == 'PRIMARY' %}branch_type_primary{% else %}branch_type_secondary{% endif %}">
-                                {% if branch.branch_type == 'PRIMARY' %}Primary Branch{% else %}Secondary Branch{% endif %}
-                            </span>
-                        </div>
-                        <span class="branch-status-badge {% if branch.operational_status == 'PAUSED' %}status-paused{% elif branch.operational_status == 'CLOSED' %}status-closed{% else %}status-active{% endif %}"
-                              data-status="{{ branch.operational_status }}">
-                            <span class="branch-status-dot" aria-hidden="true"></span>
-                            <span data-translate="{% if branch.operational_status == 'PAUSED' %}status_paused{% elif branch.operational_status == 'CLOSED' %}status_closed{% else %}status_active{% endif %}">
-                                {% if branch.operational_status == 'PAUSED' %}Paused{% elif branch.operational_status == 'CLOSED' %}Closed{% else %}Active{% endif %}
-                            </span>
-                        </span>
-                    </div>
-
-                    <h3 class="branch-name">{{ branch.name }}</h3>
-
-                    <div class="branch-details-list">
-                        <div class="branch-detail-item">
-                            <span class="branch-detail-icon" aria-hidden="true">🏙️</span>
-                            <div>
-                                <span class="branch-detail-label" data-translate="loc_city_label">City</span>
-                                <span class="branch-detail-value">{{ branch.city }}{% if branch.country %}, {{ branch.country }}{% endif %}</span>
-                            </div>
-                        </div>
-
-                        <div class="branch-detail-item">
-                            <span class="branch-detail-icon" aria-hidden="true">📍</span>
-                            <div>
-                                <span class="branch-detail-label" data-translate="loc_address_label">Address</span>
-                                <address class="branch-detail-value">{{ branch.address }}</address>
-                            </div>
-                        </div>
-
-                        {% if branch.contact_number %}
-                            <div class="branch-detail-item">
-                                <span class="branch-detail-icon" aria-hidden="true">📞</span>
-                                <div>
-                                    <span class="branch-detail-label" data-translate="loc_phone_label">Contact Number</span>
-                                    <span class="branch-detail-value">
-                                        <a href="tel:{{ branch.contact_number|cut:' ' }}" class="branch-phone-link">{{ branch.contact_number }}</a>
-                                    </span>
-                                </div>
-                            </div>
-                        {% endif %}
-
-                        {% if branch.opening_hours %}
-                            <div class="branch-detail-item">
-                                <span class="branch-detail-icon" aria-hidden="true">🕒</span>
-                                <div>
-                                    <span class="branch-detail-label" data-translate="loc_hours_label">Opening Hours</span>
-                                    <span class="branch-detail-value">{{ branch.opening_hours }}</span>
-                                </div>
-                            </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="branch-actions">
-                        <a href="https://www.google.com/maps/dir/?api=1&destination={{ branch.address|urlencode }}"
-                           target="_blank"
-                           rel="noopener noreferrer"
-                           class="branch-directions-btn"
-                           aria-label="Get Google Maps directions to {{ branch.name }}">
-                            <span aria-hidden="true">🧭</span>
-                            <span data-translate="loc_directions_btn">Get Directions</span>
-                        </a>
-                        <button type="button"
-                                class="branch-copy-btn js-copy-address"
-                                data-address="{{ branch.address }}">
-                            <span data-translate="loc_copy_address">📋 Copy Address</span>
-                        </button>
-                    </div>
-                </article>
-            {% empty %}
-                <div class="locations-empty-state" id="locations-empty-state">
-                    <h3 data-translate="loc_empty_title">Store Locations</h3>
-                    <p data-translate="loc_empty_desc">Loading official branch locations...</p>
-                </div>
-            {% endfor %}
-        </div>
-    </main>
-
-    <!-- Premium Footer Section (Preserved from product_list.html) -->
-    <footer class="footer">
-        <div class="footer-grid">
-            <div class="footer-col">
-                <h3 class="brand-title" style="color: var(--accent-gold); font-size: 1.5rem; letter-spacing: 1px;">✨ {{ store_settings.store_name|default:'555 Indian Fashion Store' }}</h3>
-                <p style="margin-top: 15px; line-height: 1.7;" data-translate="footer_about">
-                    Your premium gateway to exquisite Indian fashion, pure organic mehendi, elegant traditional dress wear, and authentic puja essentials across Myanmar. We bridge quality, tradition, and reliable service.
-                </p>
-                <div class="social-links">
-                    <a href="https://wa.me/{{ store_settings.store_phone|default:'+9595108541'|cut:'+' }}" class="social-icon" target="_blank" rel="noopener" aria-label="Contact via WhatsApp">💬</a>
-                    <a href="viber://chat?number={{ store_settings.store_viber_number|default:'+9595108541'|urlencode }}" class="social-icon" target="_blank" rel="noopener" aria-label="Contact via Viber">📞</a>
-                </div>
-            </div>
-
-            <div class="footer-col">
-                <h3 data-translate="footer_col_collections">Our Collections</h3>
-                <ul>
-                    <li><a href="{% url 'shop:product_list' %}" data-translate="all_collections">All Products</a></li>
-                    {% for c in categories %}
-                        <li><a href="{% url 'shop:product_list_by_category' c.slug %}" data-translate-category="{{ c.name }}">{{ c.name }}</a></li>
-                    {% endfor %}
-                </ul>
-            </div>
-
-            <div class="footer-col">
-                <h3 data-translate="footer_col_support">Delivery &amp; Support</h3>
-                <p>📍 {{ store_settings.store_address|default:'98 27th St, Yangon, Myanmar (Burma)' }}</p>
-                <p>📞 <span data-translate="footer_phone">Phone</span>: {{ store_settings.store_phone|default:'+9595108541' }}</p>
-                <p>🕒 <span data-translate="footer_hours">Hours</span>: {{ store_settings.support_hours|default:'9:00 AM - 7:00 PM' }}</p>
-                <p style="margin-top: 15px; border-top: 1px solid color-mix(in srgb, var(--accent-gold) 25%, transparent); padding-top: 10px; font-size: 0.85rem; font-style: italic; color: var(--accent-gold);" data-translate="footer_policy_note">
-                    🛵 Downtown delivery &amp; nationwide shipping across Myanmar.<br>
-                    💳 Pay securely via KBZPay (manual manager verification) or eligible Cash on Delivery.
-                </p>
-            </div>
-        </div>
-
-        <div class="footer-bottom">
-            <p data-translate="footer_copy">&copy; 2026 {{ store_settings.store_name|default:'555 Indian Fashion Store' }}. All Rights Reserved.</p>
-            <div class="footer-bottom-links">
-                <a href="{% url 'shop:privacy_policy' %}" data-translate="footer_privacy">Privacy Policy</a>
-                <a href="{% url 'shop:terms_of_service' %}" data-translate="footer_terms">Terms of Service</a>
-            </div>
-        </div>
-    </footer>
-
-    <script src="{% static 'shop/js/locations.js' %}"></script>
-</body>
-</html>
+{% if store_settings.store_viber_number %}
+<div class="card" style="margin-top:14px">
+    <h2 class="card-title">{% bi "Questions before you visit?" "မလာခင် မေးချင်တာ ရှိပါသလား?" %}</h2>
+    <div class="btn-row">
+        <a class="btn btn--viber" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}">{% bi "Message us on Viber" "Viber မှ မေးမြန်းရန်" %}</a>
+        {% if store_settings.store_phone %}<a class="btn btn--outline" href="tel:{{ store_settings.store_phone|cut:' ' }}">{% bi "Call the shop" "ဆိုင်သို့ ဖုန်းခေါ်ရန်" %}</a>{% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}

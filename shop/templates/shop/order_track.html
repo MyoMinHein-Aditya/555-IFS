@@ -1,51 +1,35 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Track Order &amp; KBZPay Payment | {{ store_settings.store_name }}</title>
-    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
-</head>
-<body>
-    <header class="navbar">
-        <a href="{% url 'shop:product_list' %}" class="logo-container">
-            <span class="logo-emoji">✨</span>
-            <div class="logo-text">
-                <span class="brand-name">555 Store</span>
-                <span class="brand-tagline">Indian Fashion &amp; Essentials</span>
+{% extends "shop/base.html" %}
+{% load static storefront %}
+
+{% block title %}Track order · အော်ဒါ စစ်ဆေးရန်{% endblock %}
+
+{% block content %}
+<header class="page-head">
+    <h1 class="page-title">Track your order</h1>
+    <p class="page-title-my" lang="my">အော်ဒါ အခြေအနေ စစ်ဆေးရန်</p>
+</header>
+
+<section class="card">
+    <form id="track-order-form" class="form" novalidate>
+        <div class="form-row">
+            <div class="field">
+                <label for="trk-order-num" class="label">{% bi "Order number" "အော်ဒါ နံပါတ်" %} <span class="req">*</span></label>
+                <input id="trk-order-num" name="order_number" type="text" class="input" value="{{ initial_order }}" placeholder="555-2026-0001" autocapitalize="characters" required>
             </div>
-        </a>
-        <div class="nav-actions">
-            <a href="{% url 'shop:product_list' %}" class="nav-link-pill">🛍️ Shop</a>
-            <a href="/locations/" class="nav-link-pill">📍 Locations</a>
-            <a href="{% url 'shop:account' %}" class="nav-link-pill">👤 Account</a>
+            <div class="field">
+                <label for="trk-phone" class="label">{% bi "Phone used for the order" "အော်ဒါတင်ခဲ့သော ဖုန်းနံပါတ်" %}</label>
+                <input id="trk-phone" name="phone" type="tel" inputmode="tel" class="input" placeholder="09 xxx xxx xxx" autocomplete="tel">
+                <p class="hint">{% bi "Not needed if you are signed in." "အကောင့်ဝင်ထားပါက မလိုပါ။" %}</p>
+            </div>
         </div>
-    </header>
+        <div id="trk-error" class="notice notice--error" role="alert" hidden></div>
+        <button type="submit" class="btn btn--primary btn--block">{% bi "Find my order" "အော်ဒါ ရှာမည်" %}</button>
+    </form>
+</section>
 
-    <main class="subpage-container">
-        <div class="subpage-card">
-            <h1>Track Your Order</h1>
-            <p class="muted-text">Enter your Order Number (e.g. <code>555-2026-0001</code>) and phone number (for guest orders) to view live order status, delivery tracking, invoice, or submit KBZPay proof.</p>
-            <form id="track-order-form" class="store-form" style="margin-top: 15px;">
-                <div class="form-grid-2">
-                    <div class="field-group">
-                        <label for="trk-order-num" class="field-label">Order Number *</label>
-                        <input id="trk-order-num" name="order_number" type="text" class="store-input" value="{{ initial_order }}" placeholder="555-2026-0001" required>
-                    </div>
-                    <div class="field-group">
-                        <label for="trk-phone" class="field-label">Phone Number (Required for guest orders)</label>
-                        <input id="trk-phone" name="phone" type="tel" class="store-input" placeholder="09...">
-                    </div>
-                </div>
-                <div id="trk-error" class="form-error-banner" role="alert" aria-live="polite" hidden></div>
-                <button type="submit" class="btn btn-primary">Lookup Order</button>
-            </form>
-        </div>
+<div id="trk-result-card" aria-live="polite" hidden></div>
+{% endblock %}
 
-        <div id="trk-result-card" class="subpage-card" style="margin-top: 20px;" hidden></div>
-    </main>
-
-    <script src="{% static 'shop/js/order_track.js' %}"></script>
-</body>
-</html>
+{% block scripts %}
+<script src="{% static 'shop/js/order_track.js' %}?v={{ asset_version }}"></script>
+{% endblock %}

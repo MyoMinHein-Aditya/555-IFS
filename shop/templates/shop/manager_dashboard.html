@@ -5,8 +5,21 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Panel | {{ store_settings.store_name }}</title>
-    <link rel="stylesheet" href="{% static 'shop/css/style.css' %}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Noto+Sans+Myanmar:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap">
+    <link rel="stylesheet" href="{% static 'shop/css/manager.css' %}?v={{ asset_version }}">
     <style>
+        /* Shared storefront typography: Latin + Myanmar script render with matching fonts. */
+        body.manager-page,
+        body.manager-page input,
+        body.manager-page select,
+        body.manager-page textarea,
+        body.manager-page button {
+            font-family: 'DM Sans', 'Noto Sans Myanmar', 'Myanmar Text', 'Pyidaungsu', system-ui, sans-serif;
+        }
+        body.manager-page [lang="my"] { font-family: 'Noto Sans Myanmar', 'Myanmar Text', 'Pyidaungsu', sans-serif; line-height: 1.75; }
+
         :root {
             --deep-burgundy: #5C1A24;
             --dark-wine: #2D1A1F;
@@ -570,6 +583,10 @@
                                     <input id="new-prod-name" name="name" type="text" class="store-input" placeholder="e.g. Banarasi Silk Saree (Maroon)" required>
                                 </div>
                                 <div class="field-group">
+                                    <label for="new-prod-name-my" class="field-label">Product Name in Burmese · မြန်မာအမည်</label>
+                                    <input id="new-prod-name-my" name="name_my" type="text" class="store-input" lang="my" placeholder="ဥပမာ - ဘနာရပ်စ် ပိုးဆာရီ (အနီရင့်)">
+                                </div>
+                                <div class="field-group">
                                     <label for="new-prod-cat" class="field-label">Category *</label>
                                     <select id="new-prod-cat" name="category_id" class="store-input" required></select>
                                 </div>
@@ -608,6 +625,10 @@
                             <div class="field-group">
                                 <label for="new-prod-desc" class="field-label">Product Description</label>
                                 <textarea id="new-prod-desc" name="description" class="store-input" rows="2" placeholder="Fabric, embroidery, occasion, sizing details..."></textarea>
+                            </div>
+                            <div class="field-group">
+                                <label for="new-prod-desc-my" class="field-label">Description in Burmese · မြန်မာ ဖော်ပြချက်</label>
+                                <textarea id="new-prod-desc-my" name="description_my" class="store-input" rows="2" lang="my" placeholder="အထည်၊ ပန်းထိုး၊ ဝတ်ဆင်ရမည့် အခါသမယ၊ ဆိုဒ်..."></textarea>
                             </div>
                             <div id="mgr-create-product-status" class="form-status-banner" aria-live="polite" hidden></div>
                             <div>

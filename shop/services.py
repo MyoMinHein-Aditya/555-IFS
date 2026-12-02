@@ -26,6 +26,7 @@ def serialize_category(cat: Category) -> dict:
     return {
         'id': cat.id,
         'name': cat.name,
+        'name_my': cat.name_my,
         'slug': cat.slug,
         'parent_id': cat.parent_id,
         'description': cat.description,
@@ -78,9 +79,15 @@ def serialize_product(product: Product, *, include_details: bool = False) -> dic
     data = {
         'id': product.id,
         'name': product.name,
+        'name_my': product.name_my,
         'slug': product.slug,
         'sku': product.sku,
-        'category': {'id': product.category.id, 'name': product.category.name, 'slug': product.category.slug},
+        'category': {
+            'id': product.category.id,
+            'name': product.category.name,
+            'name_my': product.category.name_my,
+            'slug': product.category.slug,
+        },
         'subcategory': (
             {'id': product.subcategory.id, 'name': product.subcategory.name, 'slug': product.subcategory.slug}
             if product.subcategory
@@ -111,6 +118,7 @@ def serialize_product(product: Product, *, include_details: bool = False) -> dic
     if include_details:
         data.update({
             'description': product.description,
+            'description_my': product.description_my,
             'weight_grams': product.weight_grams,
             'dimensions_cm': product.dimensions_cm,
             'hsn_code': product.hsn_code,
@@ -147,6 +155,8 @@ def search_products(params: dict, *, include_non_active: bool = False):
     if q:
         qs = qs.filter(
             Q(name__icontains=q)
+            | Q(name_my__icontains=q)
+            | Q(category__name_my__icontains=q)
             | Q(sku__icontains=q)
             | Q(variants__sku__icontains=q)
             | Q(description__icontains=q)
@@ -220,7 +230,14 @@ def autocomplete_products(query: str, *, limit: int = 8) -> list[dict]:
         return []
     matches = (
         Product.objects.filter(status=Product.STATUS_ACTIVE)
-        .filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(brand__icontains=q) | Q(category__name__icontains=q))
+        .filter(
+            Q(name__icontains=q)
+            | Q(name_my__icontains=q)
+            | Q(sku__icontains=q)
+            | Q(brand__icontains=q)
+            | Q(category__name__icontains=q)
+            | Q(category__name_my__icontains=q)
+        )
         .select_related('category')
         .order_by('-is_featured', '-created_at')[:limit]
     )
@@ -228,9 +245,11 @@ def autocomplete_products(query: str, *, limit: int = 8) -> list[dict]:
         {
             'id': p.id,
             'name': p.name,
+            'name_my': p.name_my,
             'slug': p.slug,
             'price': str(p.price),
             'category': p.category.name,
+            'category_my': p.category.name_my,
             'image_url': p.main_image_url,
         }
         for p in matches
@@ -263,6 +282,8 @@ def create_or_update_category(data: dict, *, category_id: int | None = None, act
         cat.parent_id = data['parent_id']
     if 'description' in data:
         cat.description = data['description'] or ''
+    if 'name_my' in data:
+        cat.name_my = (data['name_my'] or '').strip()[:150]
     if 'is_active' in data:
         cat.is_active = bool(data['is_active'])
     if 'sort_order' in data:
@@ -314,7 +335,7 @@ def create_or_update_product(data: dict, *, product_id: int | None = None, actor
             prod.price = price
 
     for field in [
-        'short_description', 'description', 'brand', 'fabric', 'occasion',
+        'name_my', 'short_description', 'description', 'description_my', 'brand', 'fabric', 'occasion',
         'gender', 'dimensions_cm', 'hsn_code', 'seo_title', 'seo_description', 'status',
     ]:
         if field in data:

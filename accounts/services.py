@@ -18,6 +18,7 @@ from core.exceptions import (
     PermissionDeniedError,
     ValidationError,
 )
+from core.myanmar import normalize_mm_phone
 from core.ratelimit import get_client_ip
 from core.services import record_audit_log
 from .auth import hash_token
@@ -26,7 +27,8 @@ from .rbac import get_user_permissions, get_user_roles, seed_rbac
 
 
 def _normalize_phone(phone: str) -> str:
-    return ''.join(ch for ch in (phone or '').strip() if ch.isdigit() or ch == '+')
+    """Validate & canonicalise Myanmar numbers (Burmese digits, +95 prefixes); '' stays ''."""
+    return normalize_mm_phone(phone, required=False)
 
 
 def serialize_user(user: User) -> dict:

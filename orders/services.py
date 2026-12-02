@@ -9,6 +9,7 @@ from django.utils import timezone
 from accounts.models import Address
 from core.exceptions import BusinessRuleError, ConflictError, NotFoundError, PermissionDeniedError, ValidationError
 from core.models import StoreSettings
+from core.myanmar import delivery_eta, normalize_mm_phone
 from core.services import get_default_tax_config, record_audit_log
 from notifications.services import notify_customer, send_viber_manager_notification
 from payments.models import Payment, PaymentEvent
@@ -232,7 +233,7 @@ def calculate_shipping_fee(
 
     base_fee = zone.base_fee if zone else cfg.default_shipping_fee
     cod_ok = zone.cod_available if zone else True
-    eta = f'{zone.estimated_days_min}-{zone.estimated_days_max} business days' if zone else '1-3 business days'
+    eta = delivery_eta(zone.estimated_days_min, zone.estimated_days_max) if zone else delivery_eta(1, 3)
 
     if subtotal_after_discount >= cfg.free_shipping_threshold:
         return Decimal('0.00'), cod_ok, eta
@@ -257,9 +258,9 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
         avail = inv.available_qty if inv else 0
         is_available = v.is_active and prod.status == Product.STATUS_ACTIVE and avail > 0
         if not v.is_active or prod.status != Product.STATUS_ACTIVE:
-            warnings.append(f'{prod.name} ({v.size}/{v.color}) is no longer available.')
+            warnings.append(f'{prod.name} ({v.size}/{v.color}) is no longer available. · ယခုပစ္စည်း မရနိုင်တော့ပါ။')
         elif item.quantity > avail:
-            warnings.append(f'{prod.name} ({v.size}/{v.color}) only has {avail} left in stock.')
+            warnings.append(f'{prod.name} ({v.size}/{v.color}) only has {avail} left in stock. · {avail} ခုသာ ကျန်ပါသည်။')
 
         unit_price = v.effective_price
         line_total = _money(unit_price * item.quantity)
@@ -271,6 +272,7 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
             'variant_id': v.id,
             'product_id': prod.id,
             'product_name': prod.name,
+            'product_name_my': prod.name_my,
             'product_slug': prod.slug,
             'sku': v.sku,
             'size': v.size,
@@ -298,7 +300,7 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
     shipping_fee, _, eta = (
         calculate_shipping_fee(taxable_base, township=township, city=city, settings_obj=cfg)
         if items
-        else (Decimal('0.00'), True, '1-3 business days')
+        else (Decimal('0.00'), True, delivery_eta(1, 3))
     )
 
     tax_total = Decimal('0.00')
@@ -438,7 +440,7 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
             raise NotFoundError('Selected address not found.')
         shipping_snap = addr.to_snapshot()
         customer_name = (data.get('customer_name') or addr.recipient_name).strip()
-        customer_phone = (data.get('customer_phone') or addr.phone).strip()
+        customer_phone = normalize_mm_phone(data.get('customer_phone') or addr.phone)
     else:
         raw_addr = data.get('shipping_address') or {}
         customer_name = (data.get('customer_name') or raw_addr.get('recipient_name') or '').strip()
@@ -447,7 +449,11 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
         city = (raw_addr.get('city') or data.get('city') or 'Yangon').strip()
         township = (raw_addr.get('township') or data.get('township') or '').strip()
         if not customer_name or not customer_phone or not addr_line1:
-            raise ValidationError('customer_name, customer_phone, and address_line1 are required.')
+            raise ValidationError(
+                'Please fill in your name, phone number and address. '
+                '· အမည်၊ ဖုန်းနံပါတ်နှင့် လိပ်စာ ဖြည့်ပေးပါ။'
+            )
+        customer_phone = normalize_mm_phone(customer_phone)
         shipping_snap = {
             'recipient_name': customer_name,
             'phone': customer_phone,

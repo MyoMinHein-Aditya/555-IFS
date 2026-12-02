@@ -3,6 +3,7 @@
 from decimal import Decimal
 from django.db.models import Prefetch
 from accounts.auth import optional_auth, require_auth
+from core.myanmar import city_my, delivery_eta, phones_match, township_my
 from core.exceptions import BusinessRuleError, NotFoundError, PermissionDeniedError, ValidationError
 from core.ratelimit import rate_limit
 from core.responses import api_success, paginate_queryset, parse_json_body
@@ -125,10 +126,12 @@ def shipping_zones_api(request):
             {
                 'id': z.id,
                 'township': z.township,
+                'township_my': township_my(z.township),
                 'city': z.city,
+                'city_my': city_my(z.city),
                 'region': z.region,
                 'base_fee': str(z.base_fee),
-                'estimated_days': f'{z.estimated_days_min}-{z.estimated_days_max} business days',
+                'estimated_days': delivery_eta(z.estimated_days_min, z.estimated_days_max),
                 'cod_available': z.cod_available,
             }
             for z in zones
@@ -186,7 +189,7 @@ def _get_accessible_order(request, order_number: str) -> Order:
         raise PermissionDeniedError('You do not have permission to access this order.')
     # Guest lookup requires matching customer_phone query param or header
     phone = (request.GET.get('phone') or request.META.get('HTTP_X_CUSTOMER_PHONE') or '').strip()
-    if phone and order.customer_phone and phone.endswith(order.customer_phone[-6:]):
+    if phone and phones_match(phone, order.customer_phone):
         return order
     raise PermissionDeniedError('Authentication or matching order phone verification required.')
 
@@ -244,11 +247,11 @@ def payment_submit_api(request, order_number: str):
     if order.user_id:
         if not (user and user.is_authenticated and order.user_id == user.id):
             phone = (data.get('customer_phone') or request.GET.get('phone') or '').strip()
-            if not phone or phone != order.customer_phone:
+            if not phones_match(phone, order.customer_phone):
                 raise PermissionDeniedError('You do not have permission to submit payment for this order.')
     else:
         phone = (data.get('customer_phone') or request.GET.get('phone') or '').strip()
-        if not phone or not order.customer_phone or phone[-6:] != order.customer_phone[-6:]:
+        if not phones_match(phone, order.customer_phone):
             raise PermissionDeniedError('Matching customer_phone is required to submit payment for a guest order.')
 
     proof_file = request.FILES.get('proof_image')
