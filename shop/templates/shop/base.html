@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="{% static 'shop/css/storefront.css' %}?v={{ asset_version }}">
     {% block head %}{% endblock %}
 </head>
-<body class="page-{{ page_id|default:'generic' }}"
+<body class="page-{{ page_id|default:'generic' }} {% block body_class %}{% endblock %}"
       data-viber-number="{{ store_settings.store_viber_number }}"
       data-store-phone="{{ store_settings.store_phone }}">
     <a class="skip-link" href="#main">{% bi "Skip to content" "အကြောင်းအရာသို့ ကျော်ရန်" %}</a>
@@ -24,9 +24,9 @@
     <header class="site-header">
         <div class="header-row">
             <a href="{% url 'shop:product_list' %}" class="brand" aria-label="{{ store_settings.store_name }} home">
-                <span class="brand-mark" aria-hidden="true">555</span>
+                {% include "shop/partials/lotus.html" with cls="brand-lotus" %}
                 <span class="brand-text">
-                    <span class="brand-name">Indian Fashion Store</span>
+                    <span class="brand-name">555 Indian Fashion</span>
                     <span class="brand-sub" lang="my">အိန္ဒိယ ဖက်ရှင်ဆိုင်</span>
                 </span>
             </a>
@@ -43,15 +43,19 @@
             </form>
 
             <nav class="header-nav" aria-label="Main">
-                <a href="{% url 'shop:order_track' %}" class="header-link {% if page_id == 'track' %}is-active{% endif %}">{% bi "Track order" "အော်ဒါ စစ်ရန်" %}</a>
+                <a href="{% url 'shop:product_list' %}" class="header-link {% if page_id == 'home' %}is-active{% endif %}">{% bi "Shop" "ဈေးဝယ်ရန်" %}</a>
+                <a href="{% url 'shop:product_list' %}#collections" class="header-link">{% bi "Collections" "စုစည်းမှုများ" %}</a>
                 <a href="{% url 'shop:locations' %}" class="header-link {% if page_id == 'locations' %}is-active{% endif %}">{% bi "Our shops" "ဆိုင်ခွဲများ" %}</a>
-                <a href="{% url 'shop:account' %}" class="header-link {% if page_id == 'account' %}is-active{% endif %}">
-                    {% if user.is_authenticated %}{% bi user.first_name|default:"My account" "ကျွန်ုပ်၏ အကောင့်" %}{% else %}{% bi "Sign in" "အကောင့်ဝင်ရန်" %}{% endif %}
-                </a>
+                <a href="{% url 'shop:order_track' %}" class="header-link {% if page_id == 'track' %}is-active{% endif %}">{% bi "Track order" "အော်ဒါ စစ်ရန်" %}</a>
                 {% if is_admin %}
-                    <a href="{% url 'shop:admin_panel' %}" class="header-link header-link--admin">{% bi "Admin Panel" "စီမံရန်" %}</a>
+                    <a href="{% url 'shop:admin_panel' %}" class="header-link header-link--admin">{% bi "Admin" "စီမံရန်" %}</a>
                 {% endif %}
             </nav>
+
+            <a href="{% url 'shop:account' %}" class="icon-link {% if page_id == 'account' %}is-active{% endif %}"
+               aria-label="{% if user.is_authenticated %}My account · ကျွန်ုပ်၏ အကောင့်{% else %}Sign in · အကောင့်ဝင်ရန်{% endif %}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+            </a>
 
             <button type="button" class="bag-btn js-open-cart" aria-label="Shopping bag · ခြင်းတောင်း">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 7h12l-1 13H7L6 7Z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
@@ -61,14 +65,21 @@
         {% block header_extra %}{% endblock %}
     </header>
 
+    {% block before_main %}{% endblock %}
     <main id="main" class="site-main">
         {% block content %}{% endblock %}
     </main>
+    {% block after_main %}{% endblock %}
 
     <footer class="site-footer">
+        {% include "shop/partials/lotus.html" with cls="footer-lotus-art" %}
         <div class="footer-grid">
             <section>
-                <p class="footer-brand">555 Indian Fashion Store</p>
+                <p class="footer-brand">
+                    {% include "shop/partials/lotus.html" with cls="footer-brand-lotus" %}
+                    <span>555 Indian Fashion</span>
+                    <span class="footer-brand-sub" lang="my">အိန္ဒိယ ဖက်ရှင်ဆိုင်</span>
+                </p>
                 <p class="footer-about">
                     <span>Sarees, kurtis, mehendi, jewellery and puja essentials, chosen in India for Myanmar.</span>
                     <span lang="my">အိန္ဒိယမှ ရွေးချယ်ထားသော ဆာရီ၊ ကူတီ၊ မဟန္ဒီ၊ လက်ဝတ်ရတနာနှင့် ပူဇော်ပွဲ ပစ္စည်းများ။</span>
@@ -104,7 +115,10 @@
                 {% endif %}
             </section>
         </div>
-        <p class="footer-legal">&copy; {% now "Y" %} {{ store_settings.store_name }} · Yangon · Mandalay</p>
+        <div class="footer-legal">
+            <span>&copy; {% now "Y" %} {{ store_settings.store_name }}</span>
+            <span>Made with care in Yangon &amp; Mandalay · <span lang="my">ရန်ကုန်နှင့် မန္တလေးမှ</span></span>
+        </div>
     </footer>
 
     <nav class="bottom-nav" aria-label="Quick navigation">

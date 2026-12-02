@@ -6,7 +6,7 @@ from core.models import StoreSettings
 from .models import Category
 
 # Bump when storefront CSS/JS change so phones on slow networks don't keep stale cached files.
-ASSET_VERSION = '2.3'
+ASSET_VERSION = '2.4'
 
 
 def storefront(request):

@@ -1,44 +1,94 @@
 {% extends "shop/base.html" %}
-{% load storefront %}
+{% load static storefront %}
 
 {% block title %}{% if category %}{{ category.name }}{% if category.name_my %} · {{ category.name_my }}{% endif %}{% else %}Indian fashion in Yangon & Mandalay · အိန္ဒိယ ဖက်ရှင်{% endif %}{% endblock %}
 
+{% block body_class %}{% if is_landing %}is-landing{% endif %}{% endblock %}
+
 {% block header_extra %}
+{% if not is_landing %}
 <nav class="category-bar" aria-label="Categories · အမျိုးအစားများ">
     <a href="{% url 'shop:product_list' %}" class="cat-chip {% if not category %}is-active{% endif %}">{% bi "All" "အားလုံး" %}</a>
     {% for c in nav_categories %}
         <a href="{% url 'shop:product_list_by_category' c.slug %}" class="cat-chip {% if category.slug == c.slug %}is-active{% endif %}">{% bi c.name c.name_my|default:c.name %}</a>
     {% endfor %}
 </nav>
+{% endif %}
 {% endblock %}
 
-{% block content %}
-{% if not category and not search_query and not size_filter %}
-<section class="hero">
-    <div class="hero-inner">
-        <p class="hero-eyebrow">{% bi "New season · Festival edit" "ပွဲတော်ရာသီ အသစ်" %}</p>
-        <h1 class="hero-title">
-            <span>Indian elegance, delivered in Myanmar</span>
-            <span class="hero-title-my" lang="my">အိန္ဒိယ အလှ၊ မြန်မာပြည်အထိ ပို့ပေးမည်</span>
+{% block before_main %}
+{% if is_landing %}
+<section class="hero-x" aria-labelledby="hero-title">
+    <div class="hero-x-media">
+        <img src="{% static 'shop/img/hero-saree.jpg' %}" alt="" width="600" height="900" fetchpriority="high">
+    </div>
+    <div class="hero-x-inner">
+        <p class="orn-line">{% include "shop/partials/lotus.html" %}</p>
+        <h1 class="hero-x-title" id="hero-title">
+            <span>Drape yourself in</span>
+            <span><em>timeless</em> Indian elegance</span>
         </h1>
-        <a href="#products" class="btn btn--gold">{% bi "Shop now" "ယခုပဲ ဝယ်မည်" %}</a>
+        <p class="hero-x-title-my" lang="my">အိန္ဒိယ ရိုးရာ အလှကို ဝတ်ဆင်လိုက်ပါ</p>
+        <p class="hero-x-lead">
+            <span>Banarasi silks, kurtis, mehendi and festival jewellery — delivered across Yangon, Mandalay and beyond.</span>
+            <span lang="my">ဆာရီ၊ ကူတီ၊ မဟန္ဒီနှင့် ပွဲတော် လက်ဝတ်ရတနာများကို ရန်ကုန်၊ မန္တလေးနှင့် မြို့အနှံ့ ပို့ပေးပါသည်။</span>
+        </p>
+        <div class="hero-x-actions">
+            <a href="#collections" class="btn btn--ghost-gold">{% bi "Explore collections" "စုစည်းမှုများ ကြည့်ရန်" %} <span aria-hidden="true">→</span></a>
+            <a href="#products" class="btn btn--gold">{% bi "Shop new arrivals" "ပစ္စည်းသစ်များ" %}</a>
+        </div>
     </div>
 </section>
 {% endif %}
+{% endblock %}
 
+{% block content %}
+{% if is_landing %}
+<section class="collections-wrap" id="collections" aria-labelledby="collections-title">
+    <header class="orn-head">
+        {% include "shop/partials/lotus.html" %}
+        <h2 class="orn-title" id="collections-title">Our Collections</h2>
+        <p class="orn-sub"><span>Hand-picked in India for you</span> <span lang="my">ကျွန်ုပ်တို့၏ စုစည်းမှုများ</span></p>
+    </header>
+    <div class="collections">
+        {% for card in collections %}
+            <a class="collection-card" href="{% url 'shop:product_list_by_category' card.category.slug %}">
+                {% if card.image_url %}
+                    <img src="{{ card.image_url }}" alt="" loading="lazy" decoding="async" width="300" height="400">
+                {% else %}
+                    <span class="collection-card-empty" aria-hidden="true">{% include "shop/partials/lotus.html" %}</span>
+                {% endif %}
+                <span class="collection-label">
+                    {% bi card.category.name card.category.name_my|default:card.category.name %}
+                    <span aria-hidden="true">→</span>
+                </span>
+            </a>
+        {% endfor %}
+    </div>
+</section>
+{% else %}
 <ul class="trust-strip" aria-label="Why shop with us">
     <li><strong>KBZPay</strong>{% bi "Scan & pay" "Scan ဖတ်၍ ပေးချေ" %}</li>
     <li><strong>COD</strong>{% bi "Cash on delivery" "အိမ်ရောက်ငွေချေ" %}</li>
     <li><strong>{{ store_settings.free_shipping_threshold|mmk }} Ks+</strong>{% bi "Free delivery" "ပို့ခ အခမဲ့" %}</li>
 </ul>
+{% endif %}
 
 <section class="catalog" id="products" aria-labelledby="catalog-title">
+    {% if is_landing %}
+    <header class="orn-head">
+        {% include "shop/partials/lotus.html" %}
+        <h2 class="orn-title" id="catalog-title">New Arrivals</h2>
+        <p class="orn-sub"><span>Fresh from our latest shipment</span> <span lang="my">နောက်ဆုံးရောက် ပစ္စည်းများ</span></p>
+    </header>
+    {% endif %}
     <div class="catalog-head">
+        {% if not is_landing %}
         <h2 id="catalog-title" class="section-title">
             {% if category %}{% bi category.name category.name_my|default:category.name %}
-            {% elif search_query %}{% bi "Search results" "ရှာဖွေမှု ရလဒ်" %}
-            {% else %}{% bi "Latest arrivals" "နောက်ဆုံးရောက် ပစ္စည်းများ" %}{% endif %}
+            {% else %}{% bi "Search results" "ရှာဖွေမှု ရလဒ်" %}{% endif %}
         </h2>
+        {% endif %}
         <div class="catalog-tools">
             {% if available_sizes|length > 1 %}
                 <label class="visually-hidden" for="size-filter-select">Size · အရွယ်အစား</label>
@@ -119,6 +169,45 @@
     </div>
 </section>
 
+{% if is_landing %}
+<section class="heritage" aria-labelledby="heritage-title">
+    <figure class="heritage-arch">
+        {% include "shop/partials/lotus.html" with cls="heritage-lotus heritage-lotus--l" %}
+        <span class="arch-frame"><img src="{% static 'shop/img/heritage.jpg' %}" alt="" loading="lazy" decoding="async" width="600" height="750"></span>
+        {% include "shop/partials/lotus.html" with cls="heritage-lotus heritage-lotus--r" %}
+    </figure>
+    <div class="heritage-text">
+        <p class="orn-line orn-line--dark">{% include "shop/partials/lotus.html" %}</p>
+        <h2 class="heritage-title" id="heritage-title">About Our Heritage</h2>
+        <p class="heritage-title-my" lang="my">ကျွန်ုပ်တို့ အကြောင်း</p>
+        <p>Rooted in tradition and chosen with love — we bring the craft of Indian weavers and artisans to families across Myanmar, for weddings, festivals and every day.</p>
+        <p lang="my">အိန္ဒိယ ရက်ကန်းသည်များနှင့် လက်မှုပညာရှင်များ၏ လက်ရာများကို မင်္ဂလာပွဲ၊ ပွဲတော်များနှင့် နေ့စဉ် ဝတ်ဆင်ရန် မြန်မာနိုင်ငံရှိ မိသားစုများထံ ယူဆောင်လာပါသည်။</p>
+        <a href="{% url 'shop:locations' %}" class="btn btn--outline-gold">{% bi "Visit our shops" "ဆိုင်ခွဲများသို့ လာရောက်ရန်" %} <span aria-hidden="true">→</span></a>
+    </div>
+    <ul class="heritage-features" aria-label="Why shop with us">
+        <li>
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l3 6-9 12L3 9Z"/><path d="M3 9h18M9 3l3 18 3-18"/></svg></span>
+            {% bi "Hand-picked quality" "အရည်အသွေး ရွေးချယ်ထားသည်" %}
+        </li>
+        <li>
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v10H3Z"/><path d="M14 10h4l3 3v4h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></span>
+            <span class="bi">
+                <span class="bi-en">Free delivery over {{ store_settings.free_shipping_threshold|mmk }} Ks</span>
+                <span class="bi-my" lang="my">{{ store_settings.free_shipping_threshold|mmk }} ကျပ်နှင့်အထက် ပို့ခ အခမဲ့</span>
+            </span>
+        </li>
+        <li>
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6Z"/><path d="m9 12 2 2 4-4"/></svg></span>
+            {% bi "KBZPay or cash on delivery" "KBZPay / အိမ်ရောက်ငွေချေ" %}
+        </li>
+        <li>
+            <span class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+            {% bi "Shops in Yangon & Mandalay" "ရန်ကုန်နှင့် မန္တလေးတွင် ဆိုင်ခွဲများ" %}
+        </li>
+    </ul>
+</section>
+{% endif %}
+
 <dialog id="quick-view-modal" class="sheet sheet--product" aria-labelledby="modal-title">
     <div class="sheet-head sheet-head--floating">
         <button type="button" class="icon-btn js-close-dialog" aria-label="Close · ပိတ်မည်">
@@ -157,4 +246,81 @@
         </div>
     </div>
 </dialog>
+{% endblock %}
+
+{% block after_main %}
+{% if is_landing %}
+<section class="band" aria-labelledby="band-title">
+    <div class="band-inner">
+        <header class="orn-head orn-head--light">
+            {% include "shop/partials/lotus.html" %}
+            {% if reviews %}
+                <h2 class="orn-title" id="band-title">What Our Customers Say</h2>
+                <p class="orn-sub" lang="my">ဝယ်ယူသူများ၏ အမြင်</p>
+            {% else %}
+                <h2 class="orn-title" id="band-title">How Ordering Works</h2>
+                <p class="orn-sub" lang="my">မှာယူပုံ အဆင့်များ</p>
+            {% endif %}
+        </header>
+        {% if reviews %}
+            <div class="band-grid">
+                {% for r in reviews %}
+                    <figure class="quote-card">
+                        <span class="quote-avatar" aria-hidden="true">{{ r.user.first_name|default:r.user.email|first|upper }}</span>
+                        <div>
+                            <blockquote>{{ r.comment|truncatechars:160 }}</blockquote>
+                            <figcaption>
+                                <strong>{{ r.user.first_name|default:"Verified customer" }}</strong>
+                                <span class="quote-product">{{ r.product.name }}</span>
+                                <span class="stars" aria-label="{{ r.rating }} / 5">{% for i in "12345" %}{% if forloop.counter <= r.rating %}★{% else %}☆{% endif %}{% endfor %}</span>
+                            </figcaption>
+                        </div>
+                    </figure>
+                {% endfor %}
+            </div>
+        {% else %}
+            <ol class="band-grid steps-grid">
+                <li class="step-card">
+                    <span class="step-num">၁</span>
+                    {% bi "Choose & order" "ရွေးချယ်ပြီး မှာယူပါ" %}
+                    <p>Add to bag, pick your township and place the order — no account needed.</p>
+                    <p lang="my">ခြင်းထဲထည့်၊ မြို့နယ်ရွေးပြီး မှာယူပါ — အကောင့် မလိုပါ။</p>
+                </li>
+                <li class="step-card">
+                    <span class="step-num">၂</span>
+                    {% bi "Pay your way" "နှစ်သက်ရာဖြင့် ပေးချေပါ" %}
+                    <p>Scan our KBZPay QR and send the receipt, or pay cash to the rider.</p>
+                    <p lang="my">KBZPay QR ဖြင့် ပေးချေပြီး ပြေစာပို့ပါ၊ သို့မဟုတ် အိမ်ရောက်မှ ငွေချေပါ။</p>
+                </li>
+                <li class="step-card">
+                    <span class="step-num">၃</span>
+                    {% bi "Delivered to your door" "အိမ်အရောက် ပို့ပေးမည်" %}
+                    <p>We confirm on Viber and deliver in 1–3 days in Yangon & Mandalay.</p>
+                    <p lang="my">Viber မှ အတည်ပြုပြီး ရန်ကုန်၊ မန္တလေးတွင် ၁-၃ ရက်အတွင်း ပို့ပေးပါသည်။</p>
+                </li>
+            </ol>
+        {% endif %}
+    </div>
+</section>
+
+{% if store_settings.store_viber_number or store_settings.store_phone %}
+<section class="touch" aria-labelledby="touch-title">
+    <div class="touch-inner">
+        <div class="touch-text">
+            {% include "shop/partials/lotus.html" %}
+            <h2 class="touch-title" id="touch-title">Stay in Touch</h2>
+            <p>{% bi "Questions about size, colour or delivery? Message us any time." "ဆိုဒ်၊ အရောင် သို့မဟုတ် ပို့ဆောင်မှုအကြောင်း မေးမြန်းနိုင်ပါသည်။" %}</p>
+        </div>
+        <div class="touch-actions">
+            {% if store_settings.store_viber_number %}
+                <a class="btn btn--viber btn--lg" href="viber://chat?number={{ store_settings.store_viber_number|urlencode }}">{% bi "Chat on Viber" "Viber မှ မေးမြန်းရန်" %}</a>
+            {% endif %}
+            {% if store_settings.store_phone %}
+                <a class="btn btn--primary btn--lg" href="tel:{{ store_settings.store_phone|cut:' ' }}">{% bi "Call the shop" "ဆိုင်သို့ ဖုန်းခေါ်ရန်" %}</a>
+            {% endif %}
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endif %}
 {% endblock %}

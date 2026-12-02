@@ -9,7 +9,7 @@ from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import ensure_csrf_cookie
 
 from accounts.rbac import user_is_admin
-from .models import Category, Product, ProductVariant
+from .models import Category, Product, ProductVariant, Review
 
 SORT_ORDERING = {
     'newest': ('-created_at',),
@@ -21,6 +21,34 @@ SORT_ORDERING = {
 
 def _order_number_param(request) -> str:
     return (request.GET.get('order') or '').lstrip('#')
+
+
+def _collection_cards() -> list[dict]:
+    """One card per top-level category, using its own image or its newest featured product's photo."""
+    cards = []
+    for category in Category.objects.filter(is_active=True, parent__isnull=True).order_by('sort_order', 'name'):
+        image_url = category.image.url if category.image else None
+        if not image_url:
+            product = (
+                Product.objects.filter(status=Product.STATUS_ACTIVE)
+                .filter(Q(category=category) | Q(subcategory=category))
+                .prefetch_related('images')
+                .order_by('-is_featured', '-is_best_seller', '-created_at')
+                .first()
+            )
+            image_url = product.main_image_url if product else None
+        cards.append({'category': category, 'image_url': image_url})
+    return cards
+
+
+def _homepage_reviews() -> list[Review]:
+    """Only real, moderated reviews: the testimonial band is hidden until customers leave some."""
+    return list(
+        Review.objects.filter(status=Review.STATUS_APPROVED, rating__gte=4)
+        .exclude(comment='')
+        .select_related('user', 'product')
+        .order_by('-created_at')[:3]
+    )
 
 
 @ensure_csrf_cookie
@@ -72,7 +100,11 @@ def product_list(request, category_slug=None):
         .exclude(size='')
         .values_list('size', flat=True)
     ))
+    is_landing = not (category or query or size_filter or color_filter)
     return render(request, 'shop/product_list.html', {
+        'is_landing': is_landing,
+        'collections': _collection_cards() if is_landing else [],
+        'reviews': _homepage_reviews() if is_landing else [],
         'category': category,
         'products': products,
         'current_sort': sort_by,

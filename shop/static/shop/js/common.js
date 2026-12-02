@@ -179,6 +179,17 @@
 
     document.addEventListener('DOMContentLoaded', wireDialogs);
 
+    // Header: solid once the page scrolls; the home hero slides under it on desktop.
+    const header = document.querySelector('.site-header');
+    if (header) {
+        const syncHeader = () => header.classList.toggle('is-scrolled', window.scrollY > 24);
+        const syncHeight = () => document.documentElement.style.setProperty('--hdr-h', `${header.offsetHeight}px`);
+        window.addEventListener('scroll', syncHeader, { passive: true });
+        window.addEventListener('resize', syncHeight);
+        syncHeader();
+        syncHeight();
+    }
+
     window.Store = {
         api, esc, num, ks, bi, biText, statusBadge, statusText, paymentMethod, dateTime,
         toast, toastError, copyText, openDialog, STATUS,
