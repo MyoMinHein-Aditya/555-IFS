@@ -310,7 +310,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 @media (min-width: 900px) {
     .is-landing .hero-x { margin-top: calc(-1 * var(--hdr-h, 69px)); }
     .hero-x-media { left: auto; width: 56%; }
-    .hero-x-media img { object-position: 50% 20%; }
+    .hero-x-media img { object-position: 50% 2%; }
     .hero-x::after {
         background:
             linear-gradient(90deg, var(--maroon-deep) 0%, var(--maroon-deep) 44%, rgba(59, 13, 22, .7) 51%, rgba(59, 13, 22, .25) 62%, rgba(59, 13, 22, 0) 74%),
