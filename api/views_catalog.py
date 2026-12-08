@@ -3,10 +3,13 @@
 from django.db.models import Prefetch
 from django.utils import timezone
 from core.exceptions import ConflictError, NotFoundError, ValidationError
+from core.ratelimit import rate_limit
+from core.uploads import validate_and_sanitize_image
 from core.responses import api_success, paginate_queryset, parse_json_body
 from accounts.auth import optional_auth, require_auth
 from orders.models import Order
 from shop.models import Category, Product, ProductVariant, Review, Wishlist, WishlistItem
+from shop.visual_search import fingerprint, similar_products
 from shop.services import (
     autocomplete_products,
     search_products,
@@ -56,6 +59,21 @@ def search_api(request):
 def search_autocomplete_api(request):
     suggestions = autocomplete_products(request.GET.get('q', ''), limit=8)
     return api_success({'suggestions': suggestions})
+
+
+@require_methods('POST')
+@rate_limit('photo_search', limit=10, window_seconds=60)
+def search_photo_api(request):
+    """Products in colours like the customer's photo. The photo is not stored."""
+    upload = validate_and_sanitize_image(request.FILES.get('photo'), prefix='search')
+    wanted = fingerprint(upload)
+    if not wanted:
+        raise ValidationError('This photo could not be read. · ဓာတ်ပုံကို ဖတ်၍ မရပါ။')
+    results = [
+        {'id': p.id, 'name': p.name, 'name_my': p.name_my, 'price': str(p.price), 'image_url': p.main_image_url}
+        for p in similar_products(wanted)
+    ]
+    return api_success({'results': results})
 
 
 @require_methods('GET')

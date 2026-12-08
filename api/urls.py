@@ -32,6 +32,7 @@ urlpatterns = [
     path('products/<int:product_id>/reviews', views_catalog.product_reviews, name='api_product_reviews'),
     path('reviews/<int:review_id>/report', views_catalog.report_review, name='api_report_review'),
     path('search', views_catalog.search_api, name='api_search'),
+    path('search/photo', views_catalog.search_photo_api, name='api_search_photo'),
     path('search/autocomplete', views_catalog.search_autocomplete_api, name='api_search_autocomplete'),
     path('wishlist', views_catalog.wishlist_view, name='api_wishlist'),
     path('wishlist/items', views_catalog.wishlist_add, name='api_wishlist_add'),
@@ -41,6 +42,7 @@ urlpatterns = [
     # Cart, Coupons, Shipping, Checkout, Orders, Payments, Returns & Notifications
     path('cart', views_shopping.cart_detail, name='api_cart'),
     path('cart/items', views_shopping.cart_add_item, name='api_cart_add'),
+    path('cart/items/bulk', views_shopping.cart_add_bulk, name='api_cart_add_bulk'),
     path('cart/items/<int:item_id>', views_shopping.cart_item_detail, name='api_cart_item_detail'),
     path('cart/coupon', views_shopping.cart_coupon, name='api_cart_coupon'),
     path('cart/merge', views_shopping.cart_merge, name='api_cart_merge'),

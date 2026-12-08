@@ -8,6 +8,7 @@ from django.db.models import CheckConstraint, Q
 from django.utils.text import slugify
 
 from core.models import TaxConfiguration
+from .visual_search import fingerprint
 
 
 class Category(models.Model):
@@ -31,6 +32,14 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+
+def _fingerprint_new_photo(instance, save_kwargs):
+    """Prepare a freshly uploaded photo for search by photo (not one already in storage)."""
+    if instance.image and not instance.image._committed:
+        instance.fingerprint = fingerprint(instance.image.file)
+        if save_kwargs.get('update_fields') is not None:
+            save_kwargs['update_fields'] = {*save_kwargs['update_fields'], 'fingerprint'}
 
 
 class Product(models.Model):
@@ -103,6 +112,7 @@ class Product(models.Model):
 
     # Legacy primary image field (kept for backward compatibility; gallery lives in ProductImage)
     image = models.ImageField(upload_to='products/', blank=True, null=True)
+    fingerprint = models.CharField(max_length=230, blank=True, default='', editable=False)
     related_products = models.ManyToManyField('self', blank=True, symmetrical=False)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -141,6 +151,7 @@ class Product(models.Model):
             self.slug = candidate
         if self.mrp is None:
             self.mrp = self.price
+        _fingerprint_new_photo(self, kwargs)
         super().save(*args, **kwargs)
         if not self.sku:
             self.sku = f'555-PRD-{self.pk:05d}'
@@ -155,6 +166,7 @@ class ProductImage(models.Model):
 
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='images')
     image = models.ImageField(upload_to='products/')
+    fingerprint = models.CharField(max_length=230, blank=True, default='', editable=False)
     alt_text = models.CharField(max_length=200, blank=True, default='')
     is_main = models.BooleanField(default=False)
     sort_order = models.PositiveIntegerField(default=0)
@@ -162,6 +174,10 @@ class ProductImage(models.Model):
 
     class Meta:
         ordering = ['-is_main', 'sort_order', 'id']
+
+    def save(self, *args, **kwargs):
+        _fingerprint_new_photo(self, kwargs)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f'Image({self.product.name}, main={self.is_main})'
@@ -194,6 +210,23 @@ class ProductVariant(models.Model):
 
     def __str__(self):
         return f'{self.product.name} ({self.size} / {self.color})'
+
+
+class PriceTier(models.Model):
+    """Bulk-buy price: this many pieces of a product (any option) or more."""
+
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='price_tiers')
+    min_quantity = models.PositiveIntegerField('Minimum pieces')
+    unit_price = models.DecimalField('Price per piece (MMK)', max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ['min_quantity']
+        constraints = [
+            models.UniqueConstraint(fields=['product', 'min_quantity'], name='unique_price_tier_quantity'),
+        ]
+
+    def __str__(self):
+        return f'{self.product.name}: {self.min_quantity}+ @ {self.unit_price}'
 
 
 class Inventory(models.Model):

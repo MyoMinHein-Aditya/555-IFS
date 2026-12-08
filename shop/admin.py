@@ -1,10 +1,13 @@
 from django.contrib import admin
+from django.core.exceptions import ValidationError
+from django.forms.models import BaseInlineFormSet
 from django.urls import reverse
 from django.utils.html import format_html
 from .models import (
     Category,
     Inventory,
     InventoryMovement,
+    PriceTier,
     Product,
     ProductImage,
     ProductVariant,
@@ -22,6 +25,36 @@ class ProductImageInline(admin.TabularInline):
 class ProductVariantInline(admin.TabularInline):
     model = ProductVariant
     extra = 0
+
+
+class PriceTierFormSet(BaseInlineFormSet):
+    """More pieces must always be cheaper, and every tier below the normal price."""
+
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        tiers = sorted(
+            (f.cleaned_data['min_quantity'], f.cleaned_data['unit_price'])
+            for f in self.forms
+            if f.cleaned_data.get('min_quantity') is not None and not f.cleaned_data.get('DELETE')
+        )
+        previous = self.instance.price
+        for quantity, price in tiers:
+            if quantity < 2:
+                raise ValidationError('A bulk price needs at least 2 pieces.')
+            if previous is None or price <= 0 or price >= previous:
+                raise ValidationError(
+                    'Each bulk price must be below the product price, and cheaper than the tier before it.'
+                )
+            previous = price
+
+
+class PriceTierInline(admin.TabularInline):
+    model = PriceTier
+    formset = PriceTierFormSet
+    extra = 0
+    verbose_name_plural = 'Bulk-buy prices'
 
 
 @admin.register(Category)
@@ -43,7 +76,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_filter = ['status', 'category', 'is_featured', 'is_best_seller', 'created_at']
     search_fields = ['name', 'name_my', 'sku', 'brand']
     list_editable = ['price', 'status']
-    inlines = [ProductImageInline, ProductVariantInline]
+    inlines = [ProductImageInline, ProductVariantInline, PriceTierInline]
 
     def delete_link(self, obj):
         delete_url = reverse('admin:shop_product_delete', args=[obj.pk])

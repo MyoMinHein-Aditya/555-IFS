@@ -113,6 +113,9 @@ def serialize_product(product: Product, *, include_details: bool = False) -> dic
         'main_image_url': product.main_image_url,
         'images': images,
         'variants': variants,
+        'price_tiers': [
+            {'min_quantity': t.min_quantity, 'unit_price': f'{t.unit_price:.2f}'} for t in product.price_tiers.all()
+        ],
         'created_at': product.created_at.isoformat(),
     }
     if include_details:
@@ -144,6 +147,7 @@ def search_products(params: dict, *, include_non_active: bool = False):
     """Database-backed search and faceted product filtering without loading catalog into memory."""
     qs = Product.objects.select_related('category', 'subcategory').prefetch_related(
         'images',
+        'price_tiers',
         Prefetch('variants', queryset=ProductVariant.objects.select_related('inventory', 'image__product').order_by('id')),
     )
     if not include_non_active:

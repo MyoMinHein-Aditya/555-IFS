@@ -1,7 +1,7 @@
 """Customer cart, coupons, shipping quote, checkout, orders, KBZPay submission, returns, and notifications."""
 
 from decimal import Decimal
-from django.db.models import Prefetch
+from django.db.models import Count, Prefetch
 from accounts.auth import optional_auth, require_auth
 from core.myanmar import city_my, delivery_eta, phones_match, township_my
 from core.exceptions import BusinessRuleError, NotFoundError, PermissionDeniedError, ValidationError
@@ -10,6 +10,7 @@ from core.responses import api_success, paginate_queryset, parse_json_body
 from notifications.models import CustomerNotification
 from orders.models import Coupon, Order
 from orders.services import (
+    ORDER_BUCKETS,
     add_to_cart,
     build_cart_summary,
     build_invoice_data,
@@ -26,6 +27,7 @@ from payments.services import serialize_payment, submit_customer_payment
 from returns.models import ReturnRequest
 from returns.services import create_return_request, serialize_return_request
 from shipping.models import DeliveryZone
+from shop.pricing import items_subtotal
 from .helpers import parse_request_data, require_methods
 
 
@@ -53,6 +55,31 @@ def cart_add_item(request):
     cart = get_or_create_cart(request)
     add_to_cart(cart, variant_id=int(variant_id), quantity=qty)
     return api_success({'cart': build_cart_summary(cart)}, message='Item added to bag.', status=201)
+
+
+MAX_BULK_ROWS = 30
+
+
+@require_methods('POST')
+@optional_auth
+def cart_add_bulk(request):
+    """Add several options at once. A row that cannot be added does not block the others."""
+    rows = parse_json_body(request).get('items')
+    if not isinstance(rows, list) or not 0 < len(rows) <= MAX_BULK_ROWS:
+        raise ValidationError(f'Choose between 1 and {MAX_BULK_ROWS} options.')
+    try:
+        wanted = [(int(row['variant_id']), int(row['quantity'])) for row in rows]
+    except (TypeError, KeyError, ValueError):
+        raise ValidationError('Each option needs a variant_id and a quantity.')
+    cart = get_or_create_cart(request)
+    added, errors = 0, []
+    for variant_id, quantity in wanted:
+        try:
+            add_to_cart(cart, variant_id=variant_id, quantity=quantity)
+            added += quantity
+        except (BusinessRuleError, ValidationError) as exc:
+            errors.append({'variant_id': variant_id, 'message': exc.message})
+    return api_success({'cart': build_cart_summary(cart), 'added': added, 'errors': errors})
 
 
 @require_methods('PATCH', 'DELETE')
@@ -87,7 +114,7 @@ def cart_coupon(request):
     items = list(cart.items.select_related('variant__product'))
     if not items:
         raise ValidationError('Add items to your bag before applying a coupon.')
-    subtotal = sum(i.variant.effective_price * i.quantity for i in items)
+    subtotal = items_subtotal(items)
     validate_and_compute_coupon(coupon, subtotal=subtotal, cart_items=items, user=request.user)
     cart.coupon = coupon
     cart.save(update_fields=['coupon', 'updated_at'])
@@ -113,7 +140,7 @@ def coupon_validate_api(request):
         raise NotFoundError('Coupon code not found.')
     cart = get_or_create_cart(request)
     items = list(cart.items.select_related('variant__product'))
-    subtotal = sum(i.variant.effective_price * i.quantity for i in items) if items else Decimal(str(data.get('subtotal', '0')))
+    subtotal = items_subtotal(items) if items else Decimal(str(data.get('subtotal', '0')))
     discount = validate_and_compute_coupon(coupon, subtotal=subtotal, cart_items=items, user=request.user)
     return api_success({'code': coupon.code, 'discount_amount': str(discount)})
 
@@ -197,9 +224,15 @@ def _get_accessible_order(request, order_number: str) -> Order:
 @require_methods('GET')
 @require_auth
 def customer_order_list(request):
-    qs = Order.objects.filter(user=request.user).prefetch_related('items', 'payments', 'shipments__tracking_events', 'status_history')
+    mine = Order.objects.filter(user=request.user)
+    by_status = dict(mine.order_by().values_list('order_status').annotate(n=Count('id')))
+    counts = {name: sum(by_status.get(s, 0) for s in statuses) for name, statuses in ORDER_BUCKETS.items()}
+    qs = mine.prefetch_related('items', 'payments', 'shipments__tracking_events', 'status_history')
+    bucket = request.GET.get('bucket')
+    if bucket in ORDER_BUCKETS:
+        qs = qs.filter(order_status__in=ORDER_BUCKETS[bucket])
     items, meta = paginate_queryset(qs, request, default_per_page=15)
-    return api_success({'orders': [serialize_order(o) for o in items]}, meta=meta)
+    return api_success({'orders': [serialize_order(o) for o in items], 'bucket_counts': counts}, meta=meta)
 
 
 @require_methods('GET')

@@ -99,7 +99,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 
 .search { grid-area: search; position: relative; display: flex; }
 .search-input {
-    width: 100%; height: 44px; padding: 0 48px 0 16px;
+    width: 100%; height: 44px; padding: 0 88px 0 16px;
     border: 1px solid var(--line); border-radius: 999px; background: var(--white);
     font-size: 15px; outline: none; transition: border-color .15s, box-shadow .15s;
 }
@@ -195,6 +195,12 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 }
 .cat-chip .bi { align-items: center; }
 .cat-chip.is-active { background: var(--burgundy); border-color: var(--burgundy); color: #fff; }
+/* Not enough room for brand + menu + search on one line: menu drops to its own row. */
+@media (min-width: 900px) and (max-width: 1139px) {
+    .header-row { grid-template-columns: auto 1fr auto auto; grid-template-areas: "brand search account bag" "nav nav nav nav"; row-gap: 4px; }
+    .header-row .search { justify-self: end; width: 100%; max-width: 340px; }
+}
+
 @media (min-width: 900px) { .category-bar { padding: 0 24px 12px; justify-content: center; } }
 
 /* --- Bottom nav (phones) --------------------------------------------------- */
@@ -776,3 +782,50 @@ textarea.input { resize: vertical; }
 /* Keep toasts clear of the bag totals / dialogs */
 body:has(.drawer.is-open) .toast-region,
 body:has(dialog[open]) .toast-region { top: 16px; bottom: auto; }
+
+/* --- Bulk prices and multi-option picker ----------------------------------- */
+.tiers { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); padding: 10px 12px; }
+.tiers ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.tiers li { display: flex; justify-content: space-between; gap: 12px; }
+.tiers li strong { color: var(--burgundy); }
+.variant-options.is-rows { flex-direction: column; flex-wrap: nowrap; }
+.pick-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
+.pick-row > .variant-swatch { width: 28px; height: 28px; flex: none; }
+.pick-thumb { width: 40px; height: 48px; object-fit: cover; border-radius: 8px; flex: none; }
+.pick-info { flex: 1; min-width: 0; }
+.pick-name { font-size: 13px; font-weight: 700; }
+.pick-meta { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 13px; }
+.pick-price { color: var(--burgundy); }
+.pick-meta .stock { font-size: 12px; font-weight: 500; }
+.pick-error { font-size: 12px; color: var(--err); }
+.pick-row .qty { flex: none; }
+.qty button:disabled { opacity: .35; cursor: default; }
+.cart-item-bulk { font-size: 12px; color: var(--ok); font-weight: 700; }
+.cart-savings { font-size: 12px; font-weight: 700; color: var(--ok); text-align: right; }
+
+/* --- Order status tabs ------------------------------------------------------ */
+.order-filters { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.order-filters::-webkit-scrollbar { display: none; }
+.order-filter {
+    flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; min-height: 40px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--white); font-size: 13px; font-weight: 500; cursor: pointer;
+}
+.order-filter[aria-pressed="true"] { border-color: var(--burgundy); color: var(--burgundy); box-shadow: inset 0 0 0 1px var(--burgundy); }
+.order-count { min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--ivory-2); font-size: 12px; font-weight: 700; text-align: center; }
+.pay-timer { font-size: 13px; font-weight: 700; color: var(--warn); }
+
+/* --- Search by photo -------------------------------------------------------- */
+.search-photo-btn {
+    position: absolute; right: 44px; top: 4px; width: 36px; height: 36px; border: 0; border-radius: 50%;
+    background: none; color: var(--burgundy); display: grid; place-items: center; cursor: pointer;
+}
+.search-photo-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.search-input::-webkit-search-cancel-button { margin-right: 4px; }
+.photo-preview { width: 84px; height: 104px; object-fit: cover; border-radius: var(--radius-sm); align-self: center; flex: none; }
+.photo-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 560px) { .photo-results { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.photo-result {
+    display: flex; flex-direction: column; gap: 4px; padding: 6px; text-align: left; cursor: pointer;
+    border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--white); font-size: 13px;
+}
+.photo-result img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 8px; background: var(--ivory-2); }

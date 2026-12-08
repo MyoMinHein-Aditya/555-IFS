@@ -84,6 +84,7 @@
                 <div>
                     <p class="cart-item-name">${esc(item.product_name)}${item.product_name_my ? `<span lang="my">${esc(item.product_name_my)}</span>` : ''}</p>
                     <p class="cart-item-variant">${[item.size, item.color].filter(Boolean).map(esc).join(' · ')}</p>
+                    ${Number(item.base_price) > Number(item.unit_price) ? `<p class="cart-item-bulk"><s class="price-was">${ks(item.base_price)}</s> ${ks(item.unit_price)} each · တစ်ခုလျှင်</p>` : ''}
                     <div class="cart-item-row">
                         <div class="qty" role="group" aria-label="Quantity · အရေအတွက်">
                             <button type="button" class="js-qty" data-item-id="${item.id}" data-qty="${item.quantity - 1}" aria-label="Less · လျှော့">−</button>
@@ -100,6 +101,9 @@
         const ship = Number(cart.shipping_fee || 0);
         const threshold = Number(cart.free_shipping_threshold || 0);
         $('cart-subtotal').textContent = ks(sub);
+        const saved = Number(cart.savings_total || 0);
+        $('cart-savings').hidden = saved <= 0;
+        $('cart-savings').innerHTML = saved > 0 ? bi(`Bulk price saves you ${ks(saved)}`, `အများဝယ်စျေးဖြင့် ${ks(saved)} သက်သာသည်`) : '';
         $('cart-discount-row').hidden = disc <= 0;
         $('cart-discount').textContent = `−${ks(disc)}`;
         const fee = $('cart-delivery-fee');
@@ -195,6 +199,70 @@
     const quickView = $('quick-view-modal');
     let qvProduct = null;
     let qvVariantId = null;
+    let qvRows = new Map(); // variant id -> pieces chosen (products with several options)
+
+    const piecesInBag = (productId) => (currentCart?.items || [])
+        .filter((i) => i.product_id === productId)
+        .reduce((sum, i) => sum + i.quantity, 0);
+
+    // Same rule as the server (shop/pricing.py): the cheaper of the option price and the tier reached.
+    function bulkPrice(variant, pieces) {
+        const reached = (qvProduct.price_tiers || []).filter((t) => pieces >= t.min_quantity).map((t) => Number(t.unit_price));
+        return Math.min(Number(variant.price), ...reached);
+    }
+
+    function renderTiers() {
+        const box = $('modal-tiers');
+        const tiers = qvProduct.price_tiers || [];
+        box.hidden = !tiers.length;
+        box.innerHTML = tiers.length ? `
+            <p class="label">${bi('Buy more, pay less', 'များများဝယ် စျေးသက်သာ')}</p>
+            <ul>${tiers.map((t) => `<li><span>${t.min_quantity}+ pcs · ခု</span><strong>${ks(t.unit_price)}</strong></li>`).join('')}</ul>` : '';
+    }
+
+    function renderRows(variants) {
+        $('modal-variant-options').innerHTML = variants.map((v) => `
+            <div class="pick-row" data-id="${v.id}">
+                ${v.image_url
+                    ? `<img class="pick-thumb" src="${esc(v.image_url)}" alt="" loading="lazy">`
+                    : `<span class="variant-swatch" style="background:${esc(v.color_hex || '#EFE4DA')}"></span>`}
+                <div class="pick-info">
+                    <p class="pick-name">${esc([v.size, v.color].filter(Boolean).join(' · ') || v.sku)}</p>
+                    <p class="pick-meta"><strong class="pick-price"></strong>
+                        <span class="stock ${v.available_qty <= 0 ? 'is-out' : v.available_qty <= 3 ? 'is-low' : 'is-in'}">${
+                            v.available_qty <= 0 ? 'Out of stock · ကုန်ပြီ' : `${v.available_qty} left · ကျန်`}</span></p>
+                    <p class="pick-error" role="alert" hidden></p>
+                </div>
+                <div class="qty">
+                    <button type="button" data-step="-1" aria-label="Less · လျှော့">−</button>
+                    <span aria-live="polite">0</span>
+                    <button type="button" data-step="1" aria-label="More · တိုး">+</button>
+                </div>
+            </div>`).join('');
+    }
+
+    function updateRows(variants) {
+        const chosen = [...qvRows.values()].reduce((sum, n) => sum + n, 0);
+        const inBag = piecesInBag(qvProduct.id);
+        let total = 0;
+        $('modal-variant-options').querySelectorAll('.pick-row').forEach((row) => {
+            const v = variants.find((x) => x.id === Number(row.dataset.id));
+            const count = qvRows.get(v.id) || 0;
+            const unit = bulkPrice(v, chosen + inBag);
+            total += unit * count;
+            row.querySelector('.pick-price').textContent = ks(unit);
+            row.querySelector('.qty span').textContent = count;
+            row.querySelector('[data-step="-1"]').disabled = count <= 0;
+            row.querySelector('[data-step="1"]').disabled = count >= v.available_qty;
+        });
+        $('modal-bag-note').hidden = !(inBag && (qvProduct.price_tiers || []).length);
+        $('modal-bag-note').textContent = `${inBag} already in your bag also count · ခြင်းထဲရှိ ${inBag} ခုလည်း ရေတွက်ပါသည်`;
+        const addBtn = $('modal-add-to-cart-btn');
+        addBtn.disabled = !chosen;
+        addBtn.innerHTML = chosen
+            ? bi(`Add ${chosen} · ${ks(total)}`, `${chosen} ခု ထည့်မည်`)
+            : bi('Choose how many', 'အရေအတွက် ရွေးပါ');
+    }
 
     function renderVariantState(variants) {
         const v = variants.find((x) => x.id === qvVariantId);
@@ -264,18 +332,43 @@
             const box = $('modal-variant-options');
             const showPicker = variants.length > 1 || (variants[0] && (variants[0].size || variants[0].color));
             $('modal-variants-box').hidden = !showPicker;
+            const multi = variants.length > 1;
+            qvRows = new Map();
+            renderTiers();
+            box.classList.toggle('is-rows', multi);
+            box.setAttribute('role', multi ? 'group' : 'radiogroup');
+            $('variant-label').innerHTML = multi
+                ? bi('Choose colours and how many', 'အရောင်နှင့် အရေအတွက် ရွေးပါ')
+                : bi('Choose size / colour', 'ဆိုဒ် / အရောင် ရွေးပါ');
+            $('modal-status').hidden = multi;
+            $('modal-bag-note').hidden = true;
+            $('modal-add-to-cart-btn').innerHTML = bi('Add to bag', 'ခြင်းထဲ ထည့်မည်');
             box.innerHTML = variants.map((v) => `
                 <button type="button" role="radio" class="variant-opt" data-id="${v.id}" ${v.available_qty <= 0 ? 'disabled' : ''}>
                     ${v.color_hex ? `<span class="variant-swatch" style="background:${esc(v.color_hex)}"></span>` : ''}
                     ${esc([v.size, v.color].filter(Boolean).join(' · ') || 'Standard')}
                 </button>`).join('');
             box.onclick = (e) => {
+                const step = e.target.closest('[data-step]');
+                if (step) {
+                    const id = Number(step.closest('.pick-row').dataset.id);
+                    const max = variants.find((v) => v.id === id).available_qty;
+                    qvRows.set(id, Math.max(0, Math.min(max, (qvRows.get(id) || 0) + Number(step.dataset.step))));
+                    qvVariantId = id; // the wishlist button saves the option last touched
+                    return updateRows(variants);
+                }
                 const b = e.target.closest('.variant-opt');
                 if (!b || b.disabled) return;
                 qvVariantId = Number(b.dataset.id);
                 renderVariantState(variants);
             };
-            renderVariantState(variants);
+            if (multi) {
+                $('modal-price').textContent = ks(p.price);
+                renderRows(variants);
+                updateRows(variants);
+            } else {
+                renderVariantState(variants);
+            }
 
             $('modal-reviews-summary').textContent = p.review_count > 0
                 ? `★ ${Number(p.rating_avg).toFixed(1)} / 5 · ${p.review_count} reviews · သုံးသပ်ချက် ${p.review_count} ခု`
@@ -290,7 +383,36 @@
         el.addEventListener('click', () => openQuickView(el.dataset.productId));
     });
 
+    async function addRows(button) {
+        const items = [...qvRows].filter(([, n]) => n > 0).map(([id, n]) => ({ variant_id: id, quantity: n }));
+        if (!items.length) return;
+        button.disabled = true;
+        const variants = qvProduct.variants.filter((v) => v.is_active);
+        try {
+            const res = await api('/api/v1/cart/items/bulk', { method: 'POST', body: JSON.stringify({ items }) });
+            renderCart(res.data.cart);
+            const failed = new Map(res.data.errors.map((x) => [x.variant_id, x.message]));
+            $('modal-variant-options').querySelectorAll('.pick-row').forEach((row) => {
+                const id = Number(row.dataset.id);
+                const note = row.querySelector('.pick-error');
+                note.hidden = !failed.has(id);
+                note.textContent = failed.get(id) || '';
+                if (!failed.has(id)) qvRows.delete(id); // added: do not add it twice
+            });
+            updateRows(variants);
+            if (res.data.added) toast(`${res.data.added} added to your bag`, `${res.data.added} ခု ခြင်းထဲ ထည့်ပြီးပါပြီ`, 'ok');
+            if (!failed.size) {
+                quickView.close();
+                openCart();
+            }
+        } catch (err) {
+            toastError(err);
+            button.disabled = false;
+        }
+    }
+
     $('modal-add-to-cart-btn')?.addEventListener('click', async (e) => {
+        if ($('modal-variant-options').classList.contains('is-rows')) return addRows(e.currentTarget);
         if (!qvVariantId) return;
         if (await addToBag({ variant_id: qvVariantId }, e.currentTarget)) {
             quickView.close();
@@ -349,6 +471,72 @@
     });
     document.addEventListener('click', (e) => {
         if (auto && !e.target.closest('.search')) auto.hidden = true;
+    });
+
+    // ---------------------------------------------------------- Search by photo
+    const photoInput = $('photo-search-input');
+    const photoModal = $('photo-search-modal');
+
+    // Phone photos are several MB; the server only needs the colours.
+    async function shrinkPhoto(file) {
+        const url = URL.createObjectURL(file);
+        try {
+            const img = new Image();
+            img.src = url;
+            await img.decode();
+            const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+            canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+            return { blob, preview: canvas.toDataURL('image/jpeg', 0.7) };
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    }
+
+    $('photo-search-btn')?.addEventListener('click', () => photoInput.click());
+    photoInput?.addEventListener('change', async () => {
+        const file = photoInput.files[0];
+        photoInput.value = ''; // so the same photo can be chosen again
+        if (!file) return;
+        let shrunk;
+        try {
+            shrunk = await shrinkPhoto(file);
+        } catch (_) {
+            return toast('This photo could not be opened', 'ဓာတ်ပုံကို ဖွင့်၍ မရပါ');
+        }
+        const status = $('photo-search-status');
+        const results = $('photo-search-results');
+        $('photo-search-preview').src = shrunk.preview;
+        results.innerHTML = '';
+        status.innerHTML = bi('Searching…', 'ရှာနေပါသည်…');
+        if (!photoModal.open) openDialog(photoModal);
+        try {
+            const body = new FormData();
+            body.append('photo', shrunk.blob, 'photo.jpg');
+            const found = (await api('/api/v1/search/photo', { method: 'POST', body })).data.results;
+            status.innerHTML = found.length ? '' : bi('No product photos to compare yet', 'နှိုင်းယှဉ်ရန် ပစ္စည်းပုံ မရှိသေးပါ');
+            results.innerHTML = found.map((p) => `
+                <button type="button" class="photo-result" data-id="${p.id}" data-name="${esc(p.name)}">
+                    <img src="${esc(p.image_url || PLACEHOLDER_IMG)}" alt="" loading="lazy">
+                    <span>${esc(p.name)}</span>
+                    <strong class="price">${ks(p.price)}</strong>
+                </button>`).join('');
+        } catch (err) {
+            status.textContent = err.message;
+        }
+    });
+    $('photo-search-results')?.addEventListener('click', (e) => {
+        const item = e.target.closest('.photo-result');
+        if (!item) return;
+        if (!quickView) {
+            window.location.href = `/?q=${encodeURIComponent(item.dataset.name)}`;
+            return;
+        }
+        photoModal.close();
+        openQuickView(item.dataset.id);
     });
 
     // --------------------------------------------------------------- Checkout
@@ -610,6 +798,12 @@
         // Hand the pre-filled draft straight to Viber (no-op where Viber isn't installed).
         try { window.location.href = viberLink; } catch (_) { /* ignore */ }
 
+        // A previous order in this tab may have left the proof form filled in and locked.
+        const proofForm = $('kbzpay-proof-form');
+        proofForm.reset();
+        proofForm.querySelectorAll('input, button').forEach((el) => { el.disabled = false; });
+        $('kp-status-msg').hidden = true;
+
         const kbz = $('kbzpay-instructions-box');
         kbz.hidden = order.payment_method !== 'KBZPAY';
         if (order.payment_method === 'KBZPAY') {
@@ -628,6 +822,7 @@
     $('kbzpay-proof-form')?.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!activeOrder) return;
+        const form = e.currentTarget; // currentTarget is null after any await
         const msg = $('kp-status-msg');
         const btn = $('kp-submit-btn');
         const ref = $('kp-ref');
@@ -638,13 +833,13 @@
         }
         btn.disabled = true;
         msg.hidden = true;
-        const fd = new FormData(e.currentTarget);
+        const fd = new FormData(form);
         fd.append('customer_phone', activeOrder.customer_phone);
         try {
             await api(`/api/v1/payments/${encodeURIComponent(activeOrder.order_number)}/submit`, { method: 'POST', body: fd });
             msg.className = 'notice notice--ok';
             msg.innerHTML = bi('Payment proof sent! We will check it and confirm your order soon.', 'ငွေလွှဲ အထောက်အထား ရရှိပါပြီ။ စစ်ဆေးပြီး မကြာမီ အတည်ပြုပေးပါမည်။');
-            e.currentTarget.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
+            form.querySelectorAll('input, button').forEach((el) => { el.disabled = true; });
         } catch (err) {
             msg.className = 'notice notice--error';
             msg.textContent = err.message;

@@ -37,7 +37,16 @@
         return my ? `${en}\n${my}` : en;
     }
 
+    // Vercel rejects request bodies over about 4.5 MB before they reach Django.
+    const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
+
     async function api(url, options = {}) {
+        if (options.body instanceof FormData) {
+            const size = [...options.body.values()].reduce((n, v) => n + (v instanceof Blob ? v.size : 0), 0);
+            if (size > MAX_UPLOAD_BYTES) {
+                throw new Error(biText('Photo is too large. Please use one under 4 MB.', 'ဓာတ်ပုံ ကြီးလွန်းပါသည်။ 4 MB အောက် ပုံကို သုံးပါ။'));
+            }
+        }
         const headers = { ...(options.headers || {}) };
         if (!(options.body instanceof FormData) && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
         const csrf = getCookie('csrftoken');

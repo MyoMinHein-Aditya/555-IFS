@@ -10,6 +10,7 @@
     <meta property="og:title" content="{{ store_settings.store_name }}">
     <meta property="og:locale" content="my_MM">
     <meta property="og:locale:alternate" content="en_US">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%235C1A24'/%3E%3Ctext x='16' y='21' font-size='13' font-family='Georgia,serif' font-weight='700' text-anchor='middle' fill='%23E3C48A'%3E555%3C/text%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Noto+Sans+Myanmar:wght@400;500;700&family=Playfair+Display:wght@600;700&display=swap">
@@ -36,6 +37,10 @@
                 <input type="search" name="q" id="search-input" class="search-input"
                        value="{{ search_query|default:'' }}" autocomplete="off" enterkeyhint="search"
                        placeholder="Search · ဆာရီ၊ ကူတီ၊ မဟန္ဒီ ရှာရန်…">
+                <button type="button" class="search-photo-btn" id="photo-search-btn" aria-label="Search by photo · ဓာတ်ပုံဖြင့် ရှာမည်">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+                </button>
+                <input type="file" id="photo-search-input" accept="image/*" hidden>
                 <button type="submit" class="search-btn" aria-label="Search · ရှာမည်">
                     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
                 </button>
@@ -148,6 +153,20 @@
     </nav>
 
     {% include "shop/partials/cart_drawer.html" %}
+
+    <dialog id="photo-search-modal" class="sheet" aria-labelledby="photo-search-title">
+        <div class="sheet-head">
+            <h2 id="photo-search-title" class="sheet-title">{% bi "Similar colours" "အရောင်ဆင်တူ ပစ္စည်းများ" %}</h2>
+            <button type="button" class="icon-btn js-close-dialog" aria-label="Close · ပိတ်မည်">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+            </button>
+        </div>
+        <div class="sheet-body">
+            <img id="photo-search-preview" class="photo-preview" alt="Your photo · သင့်ဓာတ်ပုံ">
+            <p id="photo-search-status" class="muted" role="status"></p>
+            <div id="photo-search-results" class="photo-results"></div>
+        </div>
+    </dialog>
     <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
 
     <script src="{% static 'shop/js/common.js' %}?v={{ asset_version }}"></script>

@@ -12,14 +12,30 @@
         return `<div class="card empty">${bi(en, my)}${action}</div>`;
     }
 
-    async function loadOrders() {
-        const box = $('tab-orders');
-        const orders = (await api('/api/v1/orders')).data.orders || [];
-        if (!orders.length) {
-            box.innerHTML = emptyState('No orders yet', 'အော်ဒါ မရှိသေးပါ', `<a href="/" class="btn btn--outline">${bi('Start shopping', 'ဈေးဝယ်ရန်')}</a>`);
-            return;
-        }
-        box.innerHTML = orders.map((o) => `
+    const ORDER_TABS = [
+        ['', 'All', 'အားလုံး'],
+        ['to_pay', 'To pay', 'ငွေချေရန်'],
+        ['checking', 'Checking', 'စစ်ဆေးနေ'],
+        ['preparing', 'Preparing', 'ပြင်ဆင်နေ'],
+        ['shipping', 'On the way', 'ပို့နေ'],
+        ['delivered', 'Delivered', 'ရောက်ပြီး'],
+        ['closed', 'Cancelled / returns', 'ပယ်ဖျက် / ပြန်ပို့'],
+    ];
+    let orderBucket = '';
+    let orderPage = 1;
+
+    function payTimeLeft(expiresAt) {
+        const minutes = Math.ceil((new Date(expiresAt) - Date.now()) / 60000);
+        if (minutes <= 0) return bi('Payment time has ended', 'ငွေချေရမည့် အချိန် ကုန်ပါပြီ');
+        const h = Math.floor(minutes / 60);
+        const left = h ? `${h} h ${minutes % 60} min` : `${minutes} min`;
+        return bi(`${left} left to pay`, `ငွေချေရန် ${left} ကျန်သည်`);
+    }
+
+    function orderCard(o) {
+        const toPay = o.order_status === 'PENDING_PAYMENT';
+        const pieces = (o.items || []).reduce((sum, i) => sum + i.quantity, 0);
+        return `
             <article class="list-item">
                 <div class="list-item-top">
                     <div>
@@ -28,15 +44,61 @@
                     </div>
                     ${statusBadge(o.order_status)}
                 </div>
+                <p class="list-item-meta">${esc((o.items || []).map((i) => i.product_name).filter((n, k, a) => a.indexOf(n) === k).join(', '))} · ${pieces} pcs</p>
                 <p class="list-item-meta">${paymentMethod(o.payment_method)} · <strong class="price">${ks(o.grand_total)}</strong></p>
+                ${toPay && o.reservation_expires_at ? `<p class="pay-timer js-pay-timer" data-expires="${esc(o.reservation_expires_at)}">${payTimeLeft(o.reservation_expires_at)}</p>` : ''}
                 <div class="btn-row">
-                    <a href="/orders/track/?order=${encodeURIComponent(o.order_number)}" class="btn btn--outline btn--sm">${bi('Details & payment', 'အသေးစိတ်နှင့် ငွေပေးချေရန်')}</a>
+                    <a href="/orders/track/?order=${encodeURIComponent(o.order_number)}" class="btn ${toPay ? 'btn--primary' : 'btn--outline'} btn--sm">${
+                        toPay ? bi('Pay now', 'ငွေချေမည်') : bi('Details', 'အသေးစိတ်')}</a>
                     ${CANCELLABLE.includes(o.order_status)
                         ? `<button type="button" class="btn btn--danger btn--sm js-cancel-order" data-order="${esc(o.order_number)}">${bi('Cancel order', 'အော်ဒါ ပယ်ဖျက်မည်')}</button>`
                         : ''}
                 </div>
-            </article>`).join('');
+            </article>`;
     }
+
+    async function loadOrders(more = false) {
+        const box = $('tab-orders');
+        orderPage = more ? orderPage + 1 : 1;
+        const bucket = orderBucket;
+        const res = await api(`/api/v1/orders?page=${orderPage}${bucket ? `&bucket=${bucket}` : ''}`);
+        if (bucket !== orderBucket) return; // another tab was tapped meanwhile
+        const orders = res.data.orders || [];
+        const counts = res.data.bucket_counts || {};
+        const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
+        if (!total) {
+            box.innerHTML = emptyState('No orders yet', 'အော်ဒါ မရှိသေးပါ', `<a href="/" class="btn btn--outline">${bi('Start shopping', 'ဈေးဝယ်ရန်')}</a>`);
+            return;
+        }
+        if (more) {
+            $('order-list').insertAdjacentHTML('beforeend', orders.map(orderCard).join(''));
+        } else {
+            const scrolled = box.querySelector('.order-filters')?.scrollLeft || 0;
+            box.innerHTML = `
+                <div class="order-filters" role="group" aria-label="Order status · အော်ဒါ အခြေအနေ">${ORDER_TABS.map(([key, en, my]) => `
+                    <button type="button" class="order-filter" data-bucket="${key}" aria-pressed="${key === orderBucket}">
+                        ${bi(en, my)}<span class="order-count">${key ? counts[key] || 0 : total}</span>
+                    </button>`).join('')}
+                </div>
+                <div id="order-list" class="list">${orders.length ? orders.map(orderCard).join('') : emptyState('No orders here', 'ဤအခြေအနေတွင် အော်ဒါ မရှိပါ')}</div>
+                <button type="button" id="orders-more" class="btn btn--outline">${bi('Show more', 'ထပ်ပြပါ')}</button>`;
+            box.querySelector('.order-filters').scrollLeft = scrolled;
+        }
+        $('orders-more').hidden = !res.meta?.has_next;
+    }
+
+    $('tab-orders')?.addEventListener('click', (e) => {
+        const filter = e.target.closest('.order-filter');
+        if (filter) {
+            orderBucket = filter.dataset.bucket;
+            return loadOrders().catch(toastError);
+        }
+        if (e.target.closest('#orders-more')) loadOrders(true).catch(toastError);
+    });
+
+    setInterval(() => {
+        document.querySelectorAll('.js-pay-timer').forEach((el) => { el.innerHTML = payTimeLeft(el.dataset.expires); });
+    }, 30000);
 
     async function loadWishlist() {
         const box = $('tab-wishlist');

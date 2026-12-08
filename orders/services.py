@@ -15,6 +15,7 @@ from notifications.services import notify_customer, send_viber_manager_notificat
 from payments.models import Payment, PaymentEvent
 from shipping.models import DeliveryZone
 from shop.models import InventoryMovement, Product, ProductVariant
+from shop.pricing import unit_prices
 from shop.services import (
     commit_reserved_stock,
     release_reserved_stock,
@@ -22,6 +23,19 @@ from shop.services import (
     restore_sold_stock,
 )
 from .models import Cart, CartItem, Coupon, CouponUsage, Order, OrderItem, OrderStatusHistory, StockReservation
+
+# The customer's order tabs. Every status belongs to exactly one.
+ORDER_BUCKETS = {
+    'to_pay': (Order.STATUS_PENDING_PAYMENT,),
+    'checking': (Order.STATUS_PAYMENT_SUBMITTED, Order.STATUS_PAYMENT_VERIFICATION),
+    'preparing': (Order.STATUS_CONFIRMED, Order.STATUS_PROCESSING, Order.STATUS_PACKED),
+    'shipping': (Order.STATUS_SHIPPED, Order.STATUS_OUT_FOR_DELIVERY, Order.STATUS_DELIVERY_FAILED),
+    'delivered': (Order.STATUS_DELIVERED,),
+    'closed': (
+        Order.STATUS_CANCELLED, Order.STATUS_RETURN_REQUESTED, Order.STATUS_RETURNED,
+        Order.STATUS_REFUND_PENDING, Order.STATUS_REFUNDED,
+    ),
+}
 
 ALLOWED_ORDER_TRANSITIONS = {
     Order.STATUS_PENDING_PAYMENT: {
@@ -188,10 +202,11 @@ def validate_and_compute_coupon(
     prod_ids = set(coupon.applicable_products.values_list('id', flat=True))
     if cat_ids or prod_ids:
         eligible_subtotal = Decimal('0.00')
+        prices = unit_prices(cart_items)
         for item in cart_items:
             prod = item.variant.product
             if prod.id in prod_ids or prod.category_id in cat_ids or (prod.subcategory_id and prod.subcategory_id in cat_ids):
-                eligible_subtotal += item.variant.effective_price * item.quantity
+                eligible_subtotal += prices[item.id] * item.quantity
         if eligible_subtotal <= 0:
             raise BusinessRuleError('Coupon does not apply to the items in your cart.')
     else:
@@ -245,11 +260,14 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
     cfg = StoreSettings.get_solo()
     items = list(
         cart.items.select_related('variant__product__category', 'variant__product__tax_config', 'variant__inventory', 'variant__image')
+        .prefetch_related('variant__product__price_tiers')
         .order_by('id')
     )
     warnings = []
     serialized_items = []
     subtotal = Decimal('0.00')
+    savings_total = Decimal('0.00')
+    prices = unit_prices(items)
 
     for item in items:
         v = item.variant
@@ -262,9 +280,10 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
         elif item.quantity > avail:
             warnings.append(f'{prod.name} ({v.size}/{v.color}) only has {avail} left in stock. · {avail} ခုသာ ကျန်ပါသည်။')
 
-        unit_price = v.effective_price
+        unit_price = prices[item.id]
         line_total = _money(unit_price * item.quantity)
         subtotal += line_total
+        savings_total += _money((v.effective_price - unit_price) * item.quantity)
 
         img_url = (v.image.image.url if v.image and v.image.image else prod.main_image_url)
         serialized_items.append({
@@ -278,6 +297,7 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
             'size': v.size,
             'color': v.color,
             'unit_price': str(unit_price),
+            'base_price': str(v.effective_price),
             'quantity': item.quantity,
             'available_qty': avail,
             'is_available': is_available,
@@ -309,7 +329,7 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
         for item in items:
             tax_cfg = item.variant.product.tax_config or default_tax
             if tax_cfg and tax_cfg.rate_percent > 0:
-                line = item.variant.effective_price * item.quantity
+                line = prices[item.id] * item.quantity
                 share = (line / subtotal) if subtotal > 0 else Decimal('0')
                 discounted_line = max(Decimal('0.00'), line - (discount_total * share))
                 if cfg.tax_inclusive_pricing:
@@ -324,6 +344,7 @@ def build_cart_summary(cart: Cart, *, township: str = '', city: str = '') -> dic
         'items': serialized_items,
         'item_count': sum(i['quantity'] for i in serialized_items),
         'subtotal': str(_money(subtotal)),
+        'savings_total': str(_money(savings_total)),
         'discount_total': str(_money(discount_total)),
         'shipping_fee': str(_money(shipping_fee)),
         'tax_total': str(_money(tax_total)),
@@ -477,10 +498,11 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
 
     # Compute subtotal from authoritative DB prices
     subtotal = Decimal('0.00')
+    prices = unit_prices(cart_items)
     for ci in cart_items:
         if not ci.variant.is_active or ci.variant.product.status != Product.STATUS_ACTIVE:
             raise BusinessRuleError(f'{ci.variant.product.name} is no longer available.')
-        subtotal += _money(ci.variant.effective_price * ci.quantity)
+        subtotal += _money(prices[ci.id] * ci.quantity)
 
     # Validate coupon (explicit code overrides cart coupon)
     coupon = cart.coupon
@@ -525,7 +547,7 @@ def place_order_from_cart(cart: Cart, data: dict, *, user=None, idempotency_key:
     default_tax = get_default_tax_config()
     item_taxes = []
     for ci in cart_items:
-        unit_price = ci.variant.effective_price
+        unit_price = prices[ci.id]
         line_raw = _money(unit_price * ci.quantity)
         share = (line_raw / subtotal) if subtotal > 0 else Decimal('0')
         item_disc = _money(discount_total * share)
