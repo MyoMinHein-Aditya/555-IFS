@@ -35,7 +35,6 @@ See `.env.example` for the full list of variables:
 - Set `DJANGO_DEBUG=False` and generate a 50+ char random `DJANGO_SECRET_KEY`.
 - Use PostgreSQL (`DB_ENGINE=postgresql`) with daily automated `pg_dump` backups and restore drills.
 - Run `python manage.py collectstatic` and serve behind Nginx/Caddy + Gunicorn/Uvicorn with HTTPS.
-- Schedule cron tasks every 5–15 minutes:
-  - `python manage.py expire_reservations`
-  - `python manage.py retry_notifications`
+- Overdue unpaid orders are cancelled by normal site traffic (`orders/middleware.py`, at most once a minute), so `expire_reservations` needs no schedule.
+- Schedule `python manage.py retry_notifications` every 5–15 minutes. The Vercel deployment does not run it; use the retry action in the store dashboard.
 - Run `python manage.py check --deploy` before going live.
